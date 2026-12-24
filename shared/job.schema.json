@@ -19,6 +19,10 @@
       "type": "string",
       "minLength": 1
     },
+    "advertisementNumber": {
+      "type": "string",
+      "minLength": 1
+    },
     "organization": {
       "type": "string",
       "minLength": 1
@@ -28,7 +32,6 @@
       "minLength": 1
     },
     "category": {
-      "minItems": 1,
       "type": "array",
       "items": {
         "type": "string",
@@ -40,7 +43,6 @@
       "minLength": 1
     },
     "qualification": {
-      "minItems": 1,
       "type": "array",
       "items": {
         "type": "string",
@@ -236,8 +238,7 @@
         "required": [
           "label",
           "stage",
-          "url",
-          "lastVerified"
+          "url"
         ]
       }
     },
@@ -708,7 +709,6 @@
       }
     },
     "sources": {
-      "minItems": 1,
       "type": "array",
       "items": {
         "type": "string",
@@ -717,7 +717,8 @@
     },
     "sample": {
       "default": false,
-      "type": "boolean"
+      "type": "boolean",
+      "const": false
     },
     "lastReviewed": {
       "anyOf": [
@@ -731,17 +732,8 @@
   "required": [
     "id",
     "title",
-    "shortTitle",
-    "cycle",
     "organization",
-    "department",
-    "category",
-    "state",
-    "qualification",
-    "summary",
     "importantDates",
-    "links",
-    "sources",
-    "lastReviewed"
+    "links"
   ]
 }

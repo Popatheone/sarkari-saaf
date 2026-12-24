@@ -13,12 +13,11 @@ const { job, locale = 'en' } = Astro.props;
 const t = getTranslations(locale);
 const jp = t.jobPage;
 
-const vacancyDisplay =
-  job.vacancies != null ? job.vacancies.toLocaleString('en-IN') : t.labels.notAnnounced;
+const hasVacancies = job.vacancies != null;
 
-function getAgeSummary(): string {
+function getAgeSummary(): string | null {
   const elig = job.eligibility;
-  if (!elig) return t.labels.notAnnounced;
+  if (!elig) return null;
   const range = formatAgeLimitsLabel(elig.ageMin, elig.ageMax);
   if (range) {
     return elig.ageAsOn
@@ -31,14 +30,14 @@ function getAgeSummary(): string {
   if (elig.postOverrides && elig.postOverrides.length > 0) {
     return 'Varies by post';
   }
-  return t.labels.notAnnounced;
+  return null;
 }
 
-function getFeeSummary(): string {
+function getFeeSummary(): string | null {
   const fees = job.fees;
-  if (!fees || fees.length === 0) return t.labels.notAnnounced;
+  if (!fees || fees.length === 0) return null;
   const numeric = fees.map((f) => f.amount).filter((a): a is number => a != null);
-  if (numeric.length === 0) return t.labels.notAnnounced;
+  if (numeric.length === 0) return null;
   const min = Math.min(...numeric);
   const max = Math.max(...numeric);
   if (min === max) {
@@ -46,46 +45,69 @@ function getFeeSummary(): string {
   }
   return `₹${min.toLocaleString('en-IN')} – ₹${max.toLocaleString('en-IN')}`;
 }
+
+const ageSummary = getAgeSummary();
+const feeSummary = getFeeSummary();
+const hasQualifications = Boolean(job.qualification && job.qualification.length > 0);
+const hasBreakdown = Boolean(job.vacancyBreakdown && job.vacancyBreakdown.length > 0);
+const hasAnyFact = Boolean(
+  hasVacancies || ageSummary || hasQualifications || feeSummary || job.department || job.state,
+);
+if (!hasAnyFact && !hasBreakdown) return;
 ---
 
 <section id="key-facts" class="job-section card" aria-labelledby="heading-key-facts">
   <h2 id="heading-key-facts">{jp.keyFactsTitle}</h2>
 
-  <dl class="facts-grid">
-    <div class="fact-item">
-      <dt>{t.labels.vacancies}</dt>
-      <dd class="fact-strong">{vacancyDisplay}</dd>
-    </div>
-
-    <div class="fact-item">
-      <dt>{jp.ageLimit}</dt>
-      <dd>{getAgeSummary()}</dd>
-    </div>
-
-    <div class="fact-item">
-      <dt>{jp.qualification}</dt>
-      <dd>
-        <div class="chip-row">
-          {job.qualification.map((q) => <span class="chip">{q}</span>)}
+  {hasAnyFact && (
+    <dl class="facts-grid">
+      {hasVacancies && job.vacancies != null && (
+        <div class="fact-item">
+          <dt>{t.labels.vacancies}</dt>
+          <dd class="fact-strong">{job.vacancies.toLocaleString('en-IN')}</dd>
         </div>
-      </dd>
-    </div>
+      )}
 
-    <div class="fact-item">
-      <dt>{jp.applicationFee}</dt>
-      <dd>{getFeeSummary()}</dd>
-    </div>
+      {ageSummary && (
+        <div class="fact-item">
+          <dt>{jp.ageLimit}</dt>
+          <dd>{ageSummary}</dd>
+        </div>
+      )}
 
-    <div class="fact-item">
-      <dt>{jp.department}</dt>
-      <dd>{job.department}</dd>
-    </div>
+      {hasQualifications && job.qualification && (
+        <div class="fact-item">
+          <dt>{jp.qualification}</dt>
+          <dd>
+            <div class="chip-row">
+              {job.qualification.map((q) => <span class="chip">{q}</span>)}
+            </div>
+          </dd>
+        </div>
+      )}
 
-    <div class="fact-item">
-      <dt>{jp.state}</dt>
-      <dd>{job.state}</dd>
-    </div>
-  </dl>
+      {feeSummary && (
+        <div class="fact-item">
+          <dt>{jp.applicationFee}</dt>
+          <dd>{feeSummary}</dd>
+        </div>
+      )}
+
+      {job.department && (
+        <div class="fact-item">
+          <dt>{jp.department}</dt>
+          <dd>{job.department}</dd>
+        </div>
+      )}
+
+      {job.state && (
+        <div class="fact-item">
+          <dt>{jp.state}</dt>
+          <dd>{job.state}</dd>
+        </div>
+      )}
+    </dl>
+  )}
 
   {job.vacancyBreakdown && job.vacancyBreakdown.length > 0 && (
     <div class="breakdown-wrap">

@@ -68,6 +68,16 @@ describe('computeJobStatus', () => {
     expect(computeJobStatus(job, '2027-03-01')).toBe('result-out');
   });
 
+  it('classifies postings without last date as closed when notification is over 45 days old', () => {
+    const staleJob = makeJob({
+      importantDates: [
+        { label: 'Notification released', type: 'notification', date: '2026-04-03' },
+      ],
+    });
+    expect(computeJobStatus(staleJob, '2026-05-18')).toBe('upcoming'); // 45 days old
+    expect(computeJobStatus(staleJob, '2026-05-19')).toBe('closed'); // 46 days old
+  });
+
   it('respects explicit status overrides', () => {
     const job = makeJob({ status: 'open' });
     expect(computeJobStatus(job, '2027-04-01')).toBe('open');

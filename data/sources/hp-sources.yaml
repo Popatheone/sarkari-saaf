@@ -1,0 +1,172 @@
+# Official Himachal Pradesh Recruitment Source Registry
+#
+# Used by scripts/parse-hp-sources.mjs to discover notices, advertisement numbers,
+# publication dates, and direct notification/PDF links from official HP boards,
+# statutory bodies, banks, and universities.
+#
+# Every domain listed here must be allowed in shared/allowed-domains.json
+# and .agents/rules/job-data.md.
+
+version: 1
+state: "Himachal Pradesh"
+timezone: "Asia/Kolkata"
+
+defaults:
+  timeoutMs: 20000
+  userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+  allowLegacyTls: false
+  allowHttpFallback: false
+
+sources:
+  - id: hppsc
+    name: "Himachal Pradesh Public Service Commission (HPPSC)"
+    organization: "Himachal Pradesh Public Service Commission"
+    department: "PSC"
+    category: [psc, state]
+    url: "https://hppsc.hp.gov.in/CommonControls/CMSContinuousLinkPagePV?qs=mhlKjiXMMItGo46f60VBXX8%2B1SQ83OzVLj9MfDScpvboDSdMygkK4iLV47Bu%2FJzMpJLanI%2BihrK9p8W6JsSQUgHTy39NyiuO%2BFtbEmiPQyc%3D"
+    domain: "hppsc.hp.gov.in"
+    fallbackUrls:
+      - "https://hppsc.hp.gov.in/CommonControls/CMSContinuousLinkPagePV?qs=mhlKjiXMMIs8EEr8lZxERNMoHNx55ZkbIcwiRzGGx7anL%2Fmy725XOVnAneHEkz383luV85qKude70bFLtkm562v5EMUWAP9HistzrAJJYbg%3D"
+      - "https://hppsc.hp.gov.in/Home/HomeWhatsNew"
+      - "https://hppsc.hp.gov.in/Home"
+    transportMode: "tls12-legacy"
+    allowLegacyTls: true
+    allowHttpFallback: false
+    parser: "generic-html"
+    notes: "Active Advertisements partial-view table endpoint; requires TLS 1.2 legacy renegotiation."
+
+  - id: hprca
+    name: "Himachal Pradesh Rajya Chayan Aayog (HPRCA)"
+    organization: "Himachal Pradesh Rajya Chayan Aayog"
+    department: "PSC"
+    category: [psc, state]
+    url: "https://hprca.hp.gov.in/latest-notifications"
+    domain: "hprca.hp.gov.in"
+    fallbackUrls:
+      - "https://hprca.hp.gov.in/homepage?id=2"
+      - "https://hprca.hp.gov.in/"
+    allowLegacyTls: true
+    allowHttpFallback: false
+    browserFallback: true
+    parser: "generic-html"
+    notes: "Angular SPA. Backend CMS endpoints (/hprca-cms/api/pages/v1/view/slug/LatestNotification and /hprca-cms/api/pages/v1/latest-notification) require SPA bootstrap token (ESS-699); use --browser fallback with system Edge/Chrome."
+
+  - id: hpbose
+    name: "Himachal Pradesh Board of School Education (HPBOSE)"
+    organization: "Himachal Pradesh Board of School Education"
+    department: "Teaching"
+    category: [teaching, state]
+    url: "https://hpbose.org/CurrentRecruitments.aspx"
+    domain: "hpbose.org"
+    fallbackUrls:
+      - "https://hpbose.org/Notification.aspx"
+      - "https://www.hpbose.org/"
+    allowLegacyTls: true
+    allowHttpFallback: false
+    parser: "generic-html"
+    notes: "Current recruitments and HP TET / board recruitment notifications."
+
+  - id: highcourt-hp
+    name: "High Court of Himachal Pradesh"
+    organization: "High Court of Himachal Pradesh"
+    department: "Judiciary"
+    category: [state, judiciary]
+    url: "https://highcourt.hp.gov.in/recruitment_public.html"
+    domain: "highcourt.hp.gov.in"
+    fallbackUrls:
+      - "https://highcourt.hp.gov.in/vacancy.html"
+      - "https://highcourt.hp.gov.in/"
+    allowLegacyTls: true
+    allowHttpFallback: false
+    browserFallback: true
+    parser: "generic-html"
+    notes: "Direct HTML fragment loaded by main.js containing recruitment PDFs for High Court and district courts."
+
+  - id: hpseb
+    name: "Himachal Pradesh State Electricity Board Limited (HPSEBL)"
+    organization: "Himachal Pradesh State Electricity Board Limited"
+    department: "PSU"
+    category: [psu, state]
+    url: "https://www.hpseb.in/irj/go/km/docs/internet/New_Website/Pages/vacancies.html"
+    domain: "hpseb.in"
+    fallbackUrls:
+      - "https://www.hpseb.in/irj/go/km/docs/internet/New_Website/Pages/Notifications.html"
+      - "https://www.hpseb.in/"
+    allowLegacyTls: true
+    allowHttpFallback: false
+    parser: "generic-html"
+    notes: "Electricity board vacancies, engineering, technical, and clerical recruitment."
+
+  - id: hpscb
+    name: "Himachal Pradesh State Cooperative Bank (HPSCB)"
+    organization: "Himachal Pradesh State Cooperative Bank"
+    department: "Banking"
+    category: [banking, state]
+    url: "https://hpscb.bank.in/careers"
+    domain: "hpscb.bank.in"
+    fallbackUrls:
+      - "https://www.hpscb.bank.in/careers"
+    allowLegacyTls: false
+    allowHttpFallback: false
+    parser: "generic-html"
+    notes: "Cooperative bank recruitment notifications and exam notices."
+
+  - id: forp-hp
+    name: "Himachal Pradesh Forest Department (FORP)"
+    organization: "Himachal Pradesh Forest Department"
+    department: "Forest"
+    category: [state, police]
+    url: "https://forp.hp.gov.in/"
+    domain: "forp.hp.gov.in"
+    fallbackUrls:
+      - "http://forp.hp.gov.in/"
+    allowLegacyTls: true
+    allowHttpFallback: true
+    browserFallback: true
+    parser: "generic-html"
+    notes: "Server-rendered ASP.NET WebForms portal; currently displays 'No current vacancy' when no active posts are open."
+
+  - id: aiims-bilaspur
+    name: "AIIMS Bilaspur"
+    organization: "All India Institute of Medical Sciences, Bilaspur"
+    department: "Medical"
+    category: [medical, state]
+    url: "https://aiimsbilaspur.edu.in/recruitment"
+    domain: "aiimsbilaspur.edu.in"
+    fallbackUrls:
+      - "https://www.aiimsbilaspur.edu.in/recruitment"
+    allowLegacyTls: false
+    allowHttpFallback: false
+    parser: "generic-html"
+    notes: "Faculty, nursing, and non-faculty recruitment notifications."
+
+  - id: hpu-shimla
+    name: "Himachal Pradesh University (HPU) — Recruitment"
+    organization: "Himachal Pradesh University, Shimla"
+    department: "University"
+    category: [teaching, state]
+    url: "https://recruitment.hpushimla.in/"
+    referer: "https://recruitment.hpushimla.in/"
+    domain: "hpushimla.in"
+    fallbackUrls:
+      - "https://hpushimla.in/"
+    allowLegacyTls: true
+    allowHttpFallback: false
+    parser: "generic-html"
+    notes: "Teaching and non-teaching recruitment portal for HPU Shimla; requires browser headers and cookies."
+
+  - id: ysp-university
+    name: "Dr. Yashwant Singh Parmar University of Horticulture and Forestry"
+    organization: "Dr. Yashwant Singh Parmar University of Horticulture and Forestry, Nauni"
+    department: "University"
+    category: [teaching, state]
+    url: "https://uhf.ac.in/user/jobs"
+    domain: "uhf.ac.in"
+    fallbackUrls:
+      - "https://uhf.ac.in/all-notification/notification"
+      - "https://uhf.ac.in/"
+      - "https://yspuniversity.ac.in/"
+    allowLegacyTls: true
+    allowHttpFallback: false
+    parser: "generic-html"
+    notes: "Active Jobs/Vacancies page on uhf.ac.in (yspuniversity.ac.in redirects here); faculty, research, and administrative vacancies."

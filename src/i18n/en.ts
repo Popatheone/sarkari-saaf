@@ -8,7 +8,6 @@ export interface TranslationDict {
     closingSoon: string;
     search: string;
     about: string;
-    styleguide: string;
     skipToContent: string;
     primaryLabel: string;
   };
@@ -33,8 +32,6 @@ export interface TranslationDict {
     lastDate: string;
     organization: string;
     officialLinksOnly: string;
-    sampleBannerTitle: string;
-    sampleBannerBody: string;
     builtInIst: string;
   };
   jobPage: {
@@ -149,6 +146,7 @@ export interface TranslationDict {
     searchTitle: string;
     searchLead: string;
     searchNoResultsDev: string;
+    searchEmptyPublished: string;
     searchNoJs: string;
     closingSoonTitle: string;
     closingSoonSub: string;
@@ -222,7 +220,6 @@ export const en: TranslationDict = {
     closingSoon: 'Closing soon',
     search: 'Search',
     about: 'About',
-    styleguide: 'Styleguide',
     skipToContent: 'Skip to main content',
     primaryLabel: 'Primary navigation',
   },
@@ -247,9 +244,6 @@ export const en: TranslationDict = {
     lastDate: 'Last date',
     organization: 'Organization',
     officialLinksOnly: 'Official government links only',
-    sampleBannerTitle: 'SAMPLE DATA MODE',
-    sampleBannerBody:
-      'Placeholder sample postings (example.gov.in) are currently visible for development. Do not treat dates, fees, or vacancies as real.',
     builtInIst: 'Dates in IST (Asia/Kolkata)',
   },
   jobPage: {
@@ -366,6 +360,8 @@ export const en: TranslationDict = {
     searchLead: 'Instant offline-capable search across verified job titles, departments, dates, and syllabus.',
     searchNoResultsDev:
       'Search index is generated during `npm run build`. Run `npm run build` and preview via `npm run preview` to test live search.',
+    searchEmptyPublished:
+      'No job notifications are published yet. Search will activate automatically once postings are added.',
     searchNoJs: 'Enable JavaScript to run client-side search, or browse by department on the home page.',
     closingSoonTitle: 'Closing soon',
     closingSoonSub: 'Applications ending within 7 days, sorted by earliest deadline.',
@@ -394,7 +390,7 @@ export const en: TranslationDict = {
     showingCount: 'Showing {visible} of {total} postings',
     noMatchingJobs: 'No job postings match the selected filters.',
     emptyProductionNotice:
-      'No verified production postings are published yet. Enable sample mode (`PUBLIC_INCLUDE_SAMPLES=true`) to preview placeholder entries.',
+      'No official notifications published in this category yet.',
     departmentEmpty: 'No active postings are listed in this department right now.',
     closingSoonEmpty: 'No active postings are closing within the next 7 days.',
     allDepartmentsLink: 'Back to all postings',

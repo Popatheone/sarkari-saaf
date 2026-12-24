@@ -65,7 +65,6 @@ async function fetchWithTimeout(
 
 async function checkSingleUrlOnce(
   url: string,
-  allowSampleDomains: boolean,
 ): Promise<Omit<LinkCheckResult, 'jobId' | 'jobTitle' | 'cycle' | 'field' | 'url' | 'attempts'>> {
   let response: Response | null = null;
 
@@ -122,7 +121,6 @@ async function checkSingleUrlOnce(
     finalUrl,
     redirected: response.redirected,
     httpStatus: response.status,
-    allowSampleDomains,
   });
 
   return {
@@ -136,13 +134,12 @@ async function checkSingleUrlOnce(
 
 async function checkUrlWithRetries(
   url: string,
-  allowSampleDomains: boolean,
 ): Promise<Omit<LinkCheckResult, 'jobId' | 'jobTitle' | 'cycle' | 'field' | 'url'>> {
   let lastOutcome: Omit<LinkCheckResult, 'jobId' | 'jobTitle' | 'cycle' | 'field' | 'url' | 'attempts'> | null =
     null;
 
   for (let attempt = 1; attempt <= MAX_RETRIES + 1; attempt += 1) {
-    const outcome = await checkSingleUrlOnce(url, allowSampleDomains);
+    const outcome = await checkSingleUrlOnce(url);
     lastOutcome = outcome;
 
     const shouldRetry =
@@ -165,7 +162,7 @@ async function checkUrlWithRetries(
   };
 }
 
-function loadTargetJobs(jobsDir: string, includeSamples: boolean, filterId?: string, targetFile?: string): JobPosting[] {
+function loadTargetJobs(jobsDir: string, filterId?: string, targetFile?: string): JobPosting[] {
   const files = targetFile
     ? [path.resolve(targetFile)]
     : fs.readdirSync(jobsDir, { withFileTypes: true })
@@ -185,7 +182,6 @@ function loadTargetJobs(jobsDir: string, includeSamples: boolean, filterId?: str
 
     const job = parsed.data;
     if (filterId && job.id !== filterId) continue;
-    if (job.sample && !includeSamples) continue;
     jobs.push(job);
   }
 
@@ -200,10 +196,9 @@ async function main(): Promise<void> {
   const rootDir = process.cwd();
   const jobsDir = path.join(rootDir, 'src', 'content', 'jobs');
   const reportsDir = path.join(rootDir, 'reports');
-  const includeSamples = process.env.PUBLIC_INCLUDE_SAMPLES === 'true';
   const targetFile = process.env.SARKARI_SAAF_LINK_CHECK_FILE;
 
-  const jobs = loadTargetJobs(jobsDir, includeSamples, filterId, targetFile);
+  const jobs = loadTargetJobs(jobsDir, filterId, targetFile);
 
   interface WorkItem {
     job: JobPosting;
@@ -218,17 +213,8 @@ async function main(): Promise<void> {
     }
   }
 
-  // Deduplicate actual network fetches per (url, allowSampleDomains)
-  const uniqueFetchTasks = new Map<string, { url: string; allowSampleDomains: boolean }>();
-  for (const item of workItems) {
-    const allowSampleDomains = item.job.sample && includeSamples;
-    const key = `${allowSampleDomains ? 'sample' : 'prod'}::${item.url}`;
-    if (!uniqueFetchTasks.has(key)) {
-      uniqueFetchTasks.set(key, { url: item.url, allowSampleDomains });
-    }
-  }
-
-  const taskEntries = Array.from(uniqueFetchTasks.entries());
+  // Deduplicate actual network fetches by URL
+  const uniqueUrls = Array.from(new Set(workItems.map((item) => item.url)));
   const cachedResults = new Map<
     string,
     Omit<LinkCheckResult, 'jobId' | 'jobTitle' | 'cycle' | 'field' | 'url'>
@@ -236,22 +222,20 @@ async function main(): Promise<void> {
 
   let cursor = 0;
   async function worker(): Promise<void> {
-    while (cursor < taskEntries.length) {
+    while (cursor < uniqueUrls.length) {
       const idx = cursor;
       cursor += 1;
-      const [key, task] = taskEntries[idx];
-      const res = await checkUrlWithRetries(task.url, task.allowSampleDomains);
-      cachedResults.set(key, res);
+      const url = uniqueUrls[idx];
+      const res = await checkUrlWithRetries(url);
+      cachedResults.set(url, res);
     }
   }
 
-  const workerCount = Math.min(CONCURRENCY, Math.max(1, taskEntries.length));
+  const workerCount = Math.min(CONCURRENCY, Math.max(1, uniqueUrls.length));
   await Promise.all(Array.from({ length: workerCount }, () => worker()));
 
   const results: LinkCheckResult[] = workItems.map((item) => {
-    const allowSampleDomains = item.job.sample && includeSamples;
-    const key = `${allowSampleDomains ? 'sample' : 'prod'}::${item.url}`;
-    const outcome = cachedResults.get(key) ?? {
+    const outcome = cachedResults.get(item.url) ?? {
       status: 'unreachable/timeout' as const,
       attempts: 1,
       detail: 'Missing cached outcome',
@@ -271,7 +255,6 @@ async function main(): Promise<void> {
     results,
     generatedAtUtc: new Date().toISOString(),
     generatedDateIst: getTodayIST(),
-    includeSamples,
   });
 
   fs.mkdirSync(reportsDir, { recursive: true });

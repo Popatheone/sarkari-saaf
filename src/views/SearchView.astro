@@ -11,7 +11,7 @@ const t = getTranslations(locale);
 const b = t.browsing;
 ---
 
-<BaseLayout title={b.searchTitle} description={b.searchLead} locale={locale}>
+<BaseLayout title={b.searchTitle} description={b.searchLead} locale={locale} pagefindIgnore={true}>
   <div class="container search-page">
     <header class="card search-header">
       <h1>{b.searchTitle}</h1>
@@ -25,8 +25,8 @@ const b = t.browsing;
 
       <div id="pagefind-search"></div>
 
-      <p id="pagefind-unavailable" class="search-notice" hidden>
-        {b.searchNoResultsDev}
+      <p id="pagefind-unavailable" class="search-notice search-empty" role="status" hidden>
+        {b.searchEmptyPublished}
       </p>
     </section>
   </div>
@@ -38,52 +38,78 @@ const b = t.browsing;
     var unavailable = document.getElementById('pagefind-unavailable');
     if (!container) return;
 
-    var link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = '/pagefind/pagefind-ui.css';
-    document.head.appendChild(link);
-
-    var script = document.createElement('script');
-    script.src = '/pagefind/pagefind-ui.js';
-    script.onload = function () {
-      if (typeof window.PagefindUI !== 'function') {
-        if (unavailable) unavailable.hidden = false;
-        return;
-      }
-
-      var ui = new window.PagefindUI({
-        element: '#pagefind-search',
-        showSubResults: true,
-        showImages: false,
-        resetStyles: false,
-      });
-
-      var params = new URLSearchParams(window.location.search);
-      var initialQuery = params.get('q');
-      if (initialQuery && initialQuery.trim()) {
-        ui.triggerSearch(initialQuery.trim());
-      }
-
-      container.addEventListener('input', function (event) {
-        var target = event.target;
-        if (target && target.tagName === 'INPUT') {
-          var nextUrl = new URL(window.location.href);
-          var val = target.value.trim();
-          if (val) {
-            nextUrl.searchParams.set('q', val);
-          } else {
-            nextUrl.searchParams.delete('q');
-          }
-          window.history.replaceState({}, '', nextUrl.toString());
-        }
-      });
-    };
-
-    script.onerror = function () {
+    function showEmptyState() {
       if (unavailable) unavailable.hidden = false;
-    };
+    }
 
-    document.head.appendChild(script);
+    function mountPagefind() {
+      var link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = '/pagefind/pagefind-ui.css';
+      document.head.appendChild(link);
+
+      var script = document.createElement('script');
+      script.src = '/pagefind/pagefind-ui.js';
+      script.onload = function () {
+        if (typeof window.PagefindUI !== 'function') {
+          showEmptyState();
+          return;
+        }
+
+        var ui = new window.PagefindUI({
+          element: '#pagefind-search',
+          showSubResults: true,
+          showImages: false,
+          resetStyles: false,
+        });
+
+        var searchInput = container.querySelector('.pagefind-ui__search-input');
+        if (searchInput) {
+          searchInput.setAttribute('autocomplete', 'off');
+        }
+
+        var params = new URLSearchParams(window.location.search);
+        var initialQuery = params.get('q');
+        var trimmedQuery = initialQuery ? initialQuery.trim() : '';
+        if (trimmedQuery) {
+          ui.triggerSearch(trimmedQuery);
+        } else if (searchInput) {
+          searchInput.value = '';
+        }
+
+        container.addEventListener('input', function (event) {
+          var target = event.target;
+          if (target && target.tagName === 'INPUT') {
+            var nextUrl = new URL(window.location.href);
+            var val = target.value.trim();
+            if (val) {
+              nextUrl.searchParams.set('q', val);
+            } else {
+              nextUrl.searchParams.delete('q');
+            }
+            window.history.replaceState({}, '', nextUrl.toString());
+          }
+        });
+      };
+
+      script.onerror = function () {
+        showEmptyState();
+      };
+
+      document.head.appendChild(script);
+    }
+
+    fetch('/pagefind/pagefind-ui.js', { method: 'HEAD' })
+      .then(function (response) {
+        if (!response.ok) {
+          showEmptyState();
+          return;
+        }
+        mountPagefind();
+      })
+      .catch(function () {
+        showEmptyState();
+      });
   })();
 </script>
 
@@ -110,6 +136,12 @@ const b = t.browsing;
     border: var(--border-ink);
     border-radius: var(--radius-sm);
     font-weight: 600;
+  }
+
+  .search-empty {
+    padding: var(--space-4);
+    text-align: center;
+    color: var(--color-ink-muted);
   }
 
   .search-shell {

@@ -11,7 +11,6 @@ export const hi: TranslationDict = {
     closingSoon: 'शीघ्र बंद',
     search: 'खोजें',
     about: 'परिचय',
-    styleguide: 'स्टाइलगाइड',
     skipToContent: 'मुख्य सामग्री पर जाएं',
     primaryLabel: 'मुख्य नेविगेशन',
   },
@@ -36,9 +35,6 @@ export const hi: TranslationDict = {
     lastDate: 'अंतिम तिथि',
     organization: 'संस्था',
     officialLinksOnly: 'केवल आधिकारिक सरकारी लिंक',
-    sampleBannerTitle: 'सैंपल डेटा मोड',
-    sampleBannerBody:
-      'विकास के लिए अभी नमूना भर्तियां (example.gov.in) दिखाई जा रही हैं। तारीख़ों, शुल्क या पदों को वास्तविक न मानें।',
     builtInIst: 'तिथियां भारतीय समय (IST) के अनुसार',
   },
   jobPage: {
@@ -155,6 +151,8 @@ export const hi: TranslationDict = {
     searchLead: 'सत्यापित नौकरी शीर्षक, विभाग, तिथियां और पाठ्यक्रम में त्वरित खोज।',
     searchNoResultsDev:
       'खोज सूचकांक `npm run build` के दौरान बनता है। लाइव खोज देखने के लिए `npm run build` और `npm run preview` चलाएं।',
+    searchEmptyPublished:
+      'अभी कोई नौकरी अधिसूचना प्रकाशित नहीं है। भर्तियां जुड़ते ही खोज स्वचालित रूप से सक्रिय हो जाएगी।',
     searchNoJs: 'क्लाइंट-साइड खोज के लिए JavaScript सक्षम करें, या होम पेज पर विभाग के अनुसार ब्राउज़ करें।',
     closingSoonTitle: 'शीघ्र बंद होने वाली भर्तियां',
     closingSoonSub: 'अगले 7 दिनों में समाप्त होने वाले आवेदन, अंतिम तिथि के क्रम में।',
@@ -183,7 +181,7 @@ export const hi: TranslationDict = {
     showingCount: '{total} में से {visible} भर्तियां दिख रही हैं',
     noMatchingJobs: 'चयनित फ़िल्टर से कोई भर्ती मेल नहीं खाती।',
     emptyProductionNotice:
-      'अभी कोई सत्यापित प्रोडक्शन भर्ती प्रकाशित नहीं है। नमूना प्रविष्टियां देखने के लिए सैंपल मोड सक्षम करें।',
+      'इस श्रेणी में अभी कोई आधिकारिक अधिसूचना प्रकाशित नहीं है।',
     departmentEmpty: 'इस विभाग में अभी कोई सक्रिय भर्ती सूचीबद्ध नहीं है।',
     closingSoonEmpty: 'अगले 7 दिनों में कोई सक्रिय भर्ती बंद नहीं हो रही है।',
     allDepartmentsLink: 'सभी भर्तियों पर वापस जाएं',

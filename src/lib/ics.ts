@@ -1,4 +1,4 @@
-import { addDaysIso } from './dates.ts';
+import { addDaysIso, getTodayIST } from './dates.ts';
 import type { JobPosting } from './jobSchema.ts';
 
 function toIcsDate(isoDate: string): string {
@@ -56,16 +56,18 @@ function foldIcsLine(line: string): string {
  * Generates an RFC 5545 iCalendar (.ics) file containing all known dates for a job posting.
  */
 export function generateJobIcs(job: JobPosting, canonicalJobUrl?: string): string {
+  const displayTitle = job.shortTitle ?? job.title;
+  const cycleSuffix = job.cycle ? ` (${job.cycle})` : '';
   const lines: string[] = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Sarkari Saaf//Recruitment Dates//EN',
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH',
-    `X-WR-CALNAME:${escapeIcsText(`${job.shortTitle} (${job.cycle})`)}`,
+    `X-WR-CALNAME:${escapeIcsText(`${displayTitle}${cycleSuffix}`)}`,
   ];
 
-  const dtStamp = toIcsTimestamp(job.lastReviewed);
+  const dtStamp = toIcsTimestamp(job.lastReviewed ?? getTodayIST());
   const primaryOfficialLink =
     job.links.find((l) => l.stage === 'apply')?.url ?? job.links[0]?.url;
 
@@ -76,7 +78,9 @@ export function generateJobIcs(job: JobPosting, canonicalJobUrl?: string): strin
     const endInclusiveIso = item.date ? item.date : (item.end ?? startIso);
     const endExclusiveIso = addDaysIso(endInclusiveIso, 1);
 
-    const descParts: string[] = [`${job.title} (Cycle ${job.cycle}) — ${job.organization}`];
+    const descParts: string[] = [
+      `${job.title}${job.cycle ? ` (Cycle ${job.cycle})` : ''} — ${job.organization}`,
+    ];
     if (item.time) descParts.push(`Closing/Event time: ${item.time}`);
     if (item.note) descParts.push(`Note: ${item.note}`);
     if (primaryOfficialLink) descParts.push(`Official link: ${primaryOfficialLink}`);
@@ -88,7 +92,7 @@ export function generateJobIcs(job: JobPosting, canonicalJobUrl?: string): strin
     lines.push(`DTSTAMP:${dtStamp}`);
     lines.push(`DTSTART;VALUE=DATE:${toIcsDate(startIso)}`);
     lines.push(`DTEND;VALUE=DATE:${toIcsDate(endExclusiveIso)}`);
-    lines.push(`SUMMARY:${escapeIcsText(`${job.shortTitle}: ${item.label}`)}`);
+    lines.push(`SUMMARY:${escapeIcsText(`${displayTitle}: ${item.label}`)}`);
     lines.push(`DESCRIPTION:${escapeIcsText(descParts.join('\n'))}`);
     if (primaryOfficialLink) {
       lines.push(`URL:${primaryOfficialLink}`);

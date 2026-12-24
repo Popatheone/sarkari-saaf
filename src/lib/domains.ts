@@ -1,7 +1,7 @@
 import {
   ALLOWED_DOMAIN_SUFFIXES,
   ALLOWED_EXPLICIT_DOMAINS,
-  SAMPLE_ONLY_DOMAINS,
+  BLOCKED_PLACEHOLDER_DOMAINS,
 } from '../config/allowedDomains.ts';
 
 export interface DomainCheckResult {
@@ -18,15 +18,12 @@ function matchesHostOrSubdomain(host: string, domain: string): boolean {
   return host === domain || host.endsWith(`.${domain}`);
 }
 
-export function isSampleHostname(hostname: string): boolean {
+export function isPlaceholderHostname(hostname: string): boolean {
   const host = normalizeHost(hostname);
-  return SAMPLE_ONLY_DOMAINS.some((domain) => matchesHostOrSubdomain(host, domain));
+  return BLOCKED_PLACEHOLDER_DOMAINS.some((domain) => matchesHostOrSubdomain(host, domain));
 }
 
-export function isAllowedUrl(
-  rawUrl: string,
-  options: { allowSampleDomains?: boolean } = {},
-): DomainCheckResult {
+export function isAllowedUrl(rawUrl: string): DomainCheckResult {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
@@ -47,14 +44,11 @@ export function isAllowedUrl(
     return { allowed: false, reason: 'URL is missing a hostname' };
   }
 
-  if (isSampleHostname(host)) {
-    if (options.allowSampleDomains) {
-      return { allowed: true, hostname: host };
-    }
+  if (isPlaceholderHostname(host)) {
     return {
       allowed: false,
       hostname: host,
-      reason: `"${host}" is a sample-only domain and is disallowed outside sample mode`,
+      reason: `"${host}" is a placeholder domain and is strictly disallowed in production`,
     };
   }
 
@@ -88,7 +82,7 @@ export interface JobUrlField {
 export function extractJobUrls(job: {
   links: Array<{ url: string; label?: string }>;
   syllabusPdf?: string | null;
-  sources: string[];
+  sources?: string[];
 }): JobUrlField[] {
   const urls: JobUrlField[] = [];
 
@@ -100,7 +94,7 @@ export function extractJobUrls(job: {
     urls.push({ field: 'syllabusPdf', url: job.syllabusPdf });
   }
 
-  job.sources.forEach((url, idx) => {
+  (job.sources ?? []).forEach((url, idx) => {
     urls.push({ field: `sources[${idx}]`, url });
   });
 

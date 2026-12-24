@@ -14,7 +14,6 @@ describe('linkCheck classification & reporting', () => {
       finalUrl: 'https://ssc.gov.in/',
       redirected: false,
       httpStatus: 403,
-      allowSampleDomains: false,
     });
     expect(res403.status).toBe('blocked/manual-verify');
     expect(
@@ -43,7 +42,6 @@ describe('linkCheck classification & reporting', () => {
       finalUrl: 'https://ssc.gov.in/old.pdf',
       redirected: false,
       httpStatus: 404,
-      allowSampleDomains: false,
     });
     expect(res404.status).toBe('not-found');
     expect(
@@ -63,7 +61,6 @@ describe('linkCheck classification & reporting', () => {
       finalUrl: 'https://example.com/spam',
       redirected: true,
       httpStatus: 200,
-      allowSampleDomains: false,
     });
     expect(offAllowlist.status).toBe('redirected');
     expect(offAllowlist.redirectOutsideAllowlist).toBe(true);
@@ -86,7 +83,6 @@ describe('linkCheck classification & reporting', () => {
     const report = buildLinkCheckReport({
       generatedAtUtc: '2026-11-26T18:35:00.000Z',
       generatedDateIst: '2026-11-27',
-      includeSamples: false,
       results: [
         {
           jobId: 'ssc-2027',

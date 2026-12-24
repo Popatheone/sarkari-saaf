@@ -2,6 +2,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Filters from '../components/Filters.astro';
 import JobCard from '../components/JobCard.astro';
+import StatusBadge from '../components/StatusBadge.astro';
 import { getTranslations, localePath, type Locale } from '../i18n';
 import { formatIndianDate, getTodayIST } from '../lib/dates';
 import {
@@ -10,6 +11,7 @@ import {
   getClosingSoonJobs,
   getDepartmentCatalog,
   getFilterChoices,
+  type EnrichedJob,
 } from '../lib/jobs';
 
 interface Props {
@@ -19,6 +21,7 @@ interface Props {
 const { locale = 'en' } = Astro.props;
 const t = getTranslations(locale);
 const b = t.browsing;
+const isHi = locale === 'hi';
 
 const jobs = await getActiveJobs();
 const todayIst = getTodayIST();
@@ -46,75 +49,262 @@ const statusGroups = [
   { key: 'other', title: b.otherCyclesTitle, items: otherItems },
 ].filter((g) => g.items.length > 0);
 
+const homeHref = localePath('/', locale);
+const closingHref = localePath('/closing-soon', locale);
+const searchHref = localePath('/search', locale);
+
+const ui = isHi
+  ? {
+      boardTitle: 'नवीनतम अधिसूचना बोर्ड',
+      boardCount: `${enriched.length} सक्रिय प्रविष्टियां`,
+      colAdvt: 'विज्ञापन सं.',
+      colTitle: 'भर्ती शीर्षक / संस्था',
+      colPosts: 'पद',
+      colLastDate: 'अंतिम तिथि',
+      colStatus: 'स्थिति',
+      newBadge: 'नया',
+      tba: 'घोषणा शेष',
+      candidateTitle: 'अभ्यर्थी कॉर्नर',
+      deptPanelTitle: 'विभाग के अनुसार खोजें',
+      directoryHeading: 'सभी भर्ती चक्र (फ़िल्टर करें)',
+      actions: [
+        {
+          title: 'ऑनलाइन आवेदन / OTR',
+          desc: 'वर्तमान में खुले आधिकारिक आवेदन लिंक देखें।',
+          href: `${homeHref}#latest-notifications`,
+          accent: 'saffron',
+        },
+        {
+          title: 'प्रवेश पत्र डाउनलोड करें',
+          desc: 'आधिकारिक परीक्षा प्रवेश पत्र व निर्देश खोजें।',
+          href: `${searchHref}?q=admit`,
+          accent: 'navy',
+        },
+        {
+          title: 'परिणाम जांचें',
+          desc: 'घोषित परिणाम और मेरिट सूची लिंक देखें।',
+          href: `${searchHref}?q=result`,
+          accent: 'navy',
+        },
+        {
+          title: 'परीक्षा कैलेंडर',
+          desc: 'शीघ्र बंद होने वाली तिथियां व समय-सीमा देखें।',
+          href: closingHref,
+          accent: 'saffron',
+        },
+      ],
+    }
+  : {
+      boardTitle: 'Latest Notifications Board',
+      boardCount: `${enriched.length} active ${enriched.length === 1 ? 'notice' : 'notices'}`,
+      colAdvt: 'Advt No.',
+      colTitle: 'Job Title & Organization',
+      colPosts: 'Posts',
+      colLastDate: 'Last Date',
+      colStatus: 'Status',
+      newBadge: 'New',
+      tba: 'TBA',
+      candidateTitle: 'Candidate Corner',
+      deptPanelTitle: 'Browse by Department',
+      directoryHeading: 'All Recruitment Cycles',
+      actions: [
+        {
+          title: 'Apply Online / OTR',
+          desc: 'View currently open official application links.',
+          href: `${homeHref}#latest-notifications`,
+          accent: 'saffron',
+        },
+        {
+          title: 'Download Admit Card',
+          desc: 'Find official hall ticket and exam city links.',
+          href: `${searchHref}?q=admit`,
+          accent: 'navy',
+        },
+        {
+          title: 'Check Results',
+          desc: 'Access declared results and merit list notices.',
+          href: `${searchHref}?q=result`,
+          accent: 'navy',
+        },
+        {
+          title: 'Exam Calendar',
+          desc: 'Review upcoming deadlines closing within 7 days.',
+          href: closingHref,
+          accent: 'saffron',
+        },
+      ],
+    };
+
 function formatCountdown(days: number | null): string | null {
   if (days === null || days < 0) return null;
   if (days === 0) return b.closesToday;
   if (days === 1) return b.oneDayLeft;
   return b.daysLeft.replace('{days}', String(days));
 }
+
+function getAdvtRef(item: EnrichedJob): string {
+  const dept = (item.entry.data.department ?? 'GEN')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, '')
+    .slice(0, 6);
+  const cycle = item.entry.data.cycle ?? 'NA';
+  const idParts = item.entry.id
+    .replace(/-\d{4}$/, '')
+    .split('-')
+    .filter(Boolean);
+  const code = idParts.slice(0, 2).join('-').toUpperCase() || dept;
+  return `${cycle}/${code}`;
+}
 ---
 
-<BaseLayout title={t.siteName} description={t.tagline} locale={locale}>
+<BaseLayout title={t.siteName} description={t.tagline} locale={locale} pagefindIgnore={true}>
   <div class="container home-page">
-    <section class="intro-strip" aria-labelledby="home-heading">
-      <h1 id="home-heading" class="intro-title">{t.siteName}</h1>
-      <p class="intro-copy">{t.tagline}</p>
-    </section>
+    <h1 class="sr-only">{t.siteName} — {t.tagline}</h1>
 
-    {closingSoon.length > 0 && (
-      <section class="closing-strip" aria-labelledby="closing-strip-heading">
-        <div class="strip-head">
-          <div>
-            <h2 id="closing-strip-heading">{b.closingSoonTitle}</h2>
-            <p class="strip-sub">{b.closingSoonSub}</p>
+    <!-- Split Homepage Grid: Desktop 2:1, Mobile stacked -->
+    <div class="portal-grid">
+      <!-- LEFT COLUMN: Latest Notifications Board -->
+      <section
+        id="latest-notifications"
+        class="panel-box notifications-board"
+        aria-labelledby="notifications-heading"
+      >
+        <div class="panel-header">
+          <h2 id="notifications-heading">{ui.boardTitle}</h2>
+          <div class="panel-header-meta">
+            <span class="header-count tabular-nums">{ui.boardCount}</span>
+            {closingSoon.length > 0 && (
+              <a href={closingHref} class="header-closing-link">
+                {b.closingSoonTitle} ({closingSoon.length})
+              </a>
+            )}
           </div>
-          <a href={localePath('/closing-soon', locale)} class="btn btn-accent strip-link">
-            {b.viewAllClosingSoon}
-          </a>
         </div>
 
-        <ul class="closing-strip-list">
-          {closingSoon.map((item) => {
-            const countdown = formatCountdown(item.deadline.daysUntilDeadline);
-            return (
-              <li class="closing-strip-item">
-                <a href={localePath(`/jobs/${item.entry.id}`, locale)} class="closing-strip-anchor">
-                  <span class="strip-cycle">{item.entry.data.cycle}</span>
-                  <span class="strip-title">{item.entry.data.shortTitle}</span>
-                  <span class="strip-meta">
-                    {item.deadline.applicationEnd && (
-                      <time datetime={item.deadline.applicationEnd}>
-                        {formatIndianDate(item.deadline.applicationEnd)}
-                      </time>
-                    )}
-                    {countdown && <span class="strip-countdown">{countdown}</span>}
-                  </span>
+        {enriched.length > 0 ? (
+          <div class="notice-table-wrap">
+            <table class="notice-table">
+              <thead>
+                <tr>
+                  <th scope="col" class="col-advt">{ui.colAdvt}</th>
+                  <th scope="col" class="col-title">{ui.colTitle}</th>
+                  <th scope="col" class="col-posts">{ui.colPosts}</th>
+                  <th scope="col" class="col-date">{ui.colLastDate}</th>
+                  <th scope="col" class="col-status">{ui.colStatus}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {enriched.map((item) => {
+                  const data = item.entry.data;
+                  const countdown = item.isClosingSoon
+                    ? formatCountdown(item.deadline.daysUntilDeadline)
+                    : null;
+                  const showNewBadge = item.status === 'open' && !item.isClosingSoon;
+                  return (
+                    <tr class="notice-row">
+                      <td class="col-advt tabular-nums" data-label={ui.colAdvt}>
+                        <span class="advt-code">{getAdvtRef(item)}</span>
+                      </td>
+                      <td class="col-title" data-label={ui.colTitle}>
+                        <a
+                          href={localePath(`/jobs/${item.entry.id}`, locale)}
+                          class="notice-title-link"
+                        >
+                          {data.shortTitle ?? data.title}
+                        </a>
+                        <div class="notice-org">{data.organization}</div>
+                      </td>
+                      <td class="col-posts tabular-nums" data-label={ui.colPosts}>
+                        {data.vacancies != null ? data.vacancies.toLocaleString('en-IN') : ui.tba}
+                      </td>
+                      <td class="col-date tabular-nums" data-label={ui.colLastDate}>
+                        {item.deadline.applicationEnd ? (
+                          <time datetime={item.deadline.applicationEnd}>
+                            {formatIndianDate(item.deadline.applicationEnd)}
+                          </time>
+                        ) : (
+                          <span>{ui.tba}</span>
+                        )}
+                        {countdown && <div class="notice-countdown">{countdown}</div>}
+                      </td>
+                      <td class="col-status" data-label={ui.colStatus}>
+                        <div class="status-cell">
+                          {showNewBadge && <span class="badge-new">{ui.newBadge}</span>}
+                          <StatusBadge status={item.status} locale={locale} />
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div class="panel-empty">
+            <p>{b.emptyProductionNotice}</p>
+          </div>
+        )}
+      </section>
+
+      <!-- RIGHT COLUMN: Candidate Corner + Department Quick List -->
+      <aside class="portal-sidebar" aria-label={ui.candidateTitle}>
+        <section class="panel-box" aria-labelledby="candidate-corner-heading">
+          <div class="panel-header">
+            <h2 id="candidate-corner-heading">{ui.candidateTitle}</h2>
+          </div>
+          <div class="quick-actions-stack">
+            {ui.actions.map((action) => (
+              <a
+                href={action.href}
+                class:list={[
+                  'quick-action-card',
+                  action.accent === 'saffron' ? 'accent-saffron' : 'accent-navy',
+                ]}
+              >
+                <span class="qa-text">
+                  <span class="qa-title">{action.title}</span>
+                  <span class="qa-desc">{action.desc}</span>
+                </span>
+                <svg
+                  class="qa-chevron"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.25"
+                  aria-hidden="true"
+                >
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </a>
+            ))}
+          </div>
+        </section>
+
+        <section class="panel-box" aria-labelledby="departments-heading">
+          <div class="panel-header">
+            <h2 id="departments-heading">{ui.deptPanelTitle}</h2>
+          </div>
+          <ul class="dept-list">
+            {departments.map((dept) => (
+              <li>
+                <a href={localePath(`/department/${dept.slug}`, locale)} class="dept-list-link">
+                  <span>{dept.label}</span>
+                  <span class="dept-list-count tabular-nums">{dept.count}</span>
                 </a>
               </li>
-            );
-          })}
-        </ul>
-      </section>
-    )}
+            ))}
+          </ul>
+        </section>
+      </aside>
+    </div>
 
-    <section class="home-section" aria-labelledby="departments-heading">
-      <h2 id="departments-heading">{b.browseDepartmentsTitle}</h2>
-      <div class="dept-grid">
-        {departments.map((dept) => (
-          <a href={localePath(`/department/${dept.slug}`, locale)} class="card-interactive dept-tile">
-            <span class="dept-name">{dept.label}</span>
-            <span class="dept-count">
-              {dept.count === 1
-                ? b.postingsCountSingle
-                : b.postingsCountPlural.replace('{count}', String(dept.count))}
-            </span>
-          </a>
-        ))}
-      </div>
-    </section>
+    <!-- Full Filterable Recruitment Cycles Directory -->
+    {enriched.length > 0 && (
+      <section class="directory-section" aria-labelledby="directory-heading" data-filter-scope>
+        <h2 id="directory-heading" class="directory-heading">{ui.directoryHeading}</h2>
 
-    {enriched.length > 0 ? (
-      <div class="directory-wrap" data-filter-scope>
         <Filters
           departments={localizedFilterDepts}
           qualifications={filterChoices.qualifications}
@@ -137,17 +327,13 @@ function formatCountdown(days: number | null): string | null {
               aria-labelledby={`group-${group.key}`}
               data-filter-group={group.key}
             >
-              <h2 id={`group-${group.key}`}>{group.title}</h2>
+              <h3 id={`group-${group.key}`} class="group-heading">{group.title}</h3>
               <div class="jobs-grid">
                 {group.items.map((item) => <JobCard item={item} locale={locale} />)}
               </div>
             </section>
           ))}
         </div>
-      </div>
-    ) : (
-      <section class="card empty-prod-box">
-        <p>{b.emptyProductionNotice}</p>
       </section>
     )}
   </div>
@@ -160,177 +346,337 @@ function formatCountdown(days: number | null): string | null {
     gap: var(--space-6);
   }
 
-  .intro-strip {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: var(--space-2) var(--space-4);
-    padding-bottom: var(--space-3);
-    border-bottom: var(--border-ink);
-  }
-
-  .intro-title {
-    margin: 0;
-    font-size: clamp(1.5rem, 2.8vw, 2.1rem);
-  }
-
-  .intro-copy {
-    margin: 0;
-    font-size: var(--text-base);
-    font-weight: 500;
-    color: var(--color-ink-muted);
-    max-width: 65ch;
-  }
-
-  .closing-strip {
-    background-color: var(--color-surface);
-    border: var(--border-ink);
-    border-left: 8px solid var(--color-status-closing);
-    border-radius: var(--radius-md);
-    padding: var(--space-4);
-    box-shadow: var(--shadow-hard);
+  /* Split Grid: 2:1 on desktop, stacked on mobile */
+  .portal-grid {
     display: grid;
-    gap: var(--space-3);
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+    align-items: start;
   }
 
-  .strip-head {
+  @media (min-width: 60rem) {
+    .portal-grid {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+  }
+
+  .panel-box {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+  }
+
+  .panel-header-meta {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem;
+    font-size: var(--text-xs);
+  }
+
+  .header-count {
+    color: #e2e8f0;
+    font-weight: 500;
+  }
+
+  .header-closing-link {
+    background-color: var(--accent-saffron);
+    color: #ffffff;
+    text-decoration: none;
+    font-weight: 700;
+    padding: 0.15rem 0.5rem;
+    border-radius: 3px;
+  }
+
+  .header-closing-link:hover {
+    background-color: var(--accent-saffron-dark);
+    color: #ffffff;
+  }
+
+  /* Latest Notifications Board Table */
+  .notice-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+  }
+
+  .notice-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-sm);
+    text-align: left;
+  }
+
+  .notice-table thead th {
+    background-color: var(--bg-surface-muted);
+    color: var(--brand-navy);
+    font-size: var(--text-xs);
+    font-weight: 700;
+    padding: 0.6rem 0.75rem;
+    border-bottom: 1px solid var(--border-subtle);
+    white-space: nowrap;
+  }
+
+  .notice-row td {
+    padding: 0.7rem 0.75rem;
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: top;
+  }
+
+  .notice-row:last-child td {
+    border-bottom: 0;
+  }
+
+  .notice-row:hover td {
+    background-color: #f8fafc;
+  }
+
+  .advt-code {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    background-color: var(--bg-surface-muted);
+    border: 1px solid var(--border-subtle);
+    border-radius: 3px;
+    padding: 0.12rem 0.4rem;
+    white-space: nowrap;
+  }
+
+  .notice-title-link {
+    font-weight: 600;
+    color: var(--brand-navy);
+    text-decoration: none;
+    line-height: 1.35;
+  }
+
+  .notice-title-link:hover {
+    color: var(--brand-navy-dark);
+    text-decoration: underline;
+  }
+
+  .notice-org {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    margin-top: 0.15rem;
+  }
+
+  .col-posts {
+    text-align: right;
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--text-primary);
+  }
+
+  .col-date {
+    white-space: nowrap;
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  .notice-countdown {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--status-closing);
+    margin-top: 0.15rem;
+  }
+
+  .status-cell {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    gap: 0.3rem;
+  }
+
+  .badge-new {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.15rem 0.4rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    border-radius: 3px;
+    background-color: var(--accent-saffron);
+    color: #ffffff;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 44rem) {
+    .notice-table thead {
+      display: none;
+    }
+
+    .notice-table,
+    .notice-table tbody,
+    .notice-row,
+    .notice-row td {
+      display: block;
+      width: 100%;
+    }
+
+    .notice-row {
+      padding: 0.75rem 0.85rem;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .notice-row:last-child {
+      border-bottom: 0;
+    }
+
+    .notice-row td {
+      border-bottom: 0;
+      padding: 0.18rem 0;
+      text-align: left;
+    }
+
+    .col-posts::before,
+    .col-date::before {
+      content: attr(data-label) ': ';
+      font-weight: 600;
+      color: var(--text-muted);
+      font-size: var(--text-xs);
+    }
+
+    .col-status {
+      padding-top: 0.35rem;
+    }
+  }
+
+  .panel-empty {
+    padding: var(--space-4);
+    font-size: var(--text-sm);
+    color: var(--text-muted);
+  }
+
+  /* Right Sidebar */
+  .portal-sidebar {
+    display: grid;
+    gap: var(--space-4);
+  }
+
+  .quick-actions-stack {
+    display: grid;
+    gap: 0.65rem;
+    padding: 0.85rem;
+  }
+
+  .quick-action-card {
+    display: flex;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
+    padding: 0.75rem 0.85rem;
+    background-color: #f8fafc;
+    border: 1px solid var(--border-subtle);
+    border-left-width: 4px;
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    color: var(--text-primary);
+    transition: background-color 120ms ease, border-color 120ms ease;
   }
 
-  .strip-head h2 {
-    margin: 0 0 0.15rem;
-    font-size: var(--text-xl);
+  .quick-action-card.accent-navy {
+    border-left-color: var(--brand-navy);
   }
 
-  .strip-sub {
-    margin: 0;
+  .quick-action-card.accent-saffron {
+    border-left-color: var(--accent-saffron);
+  }
+
+  .quick-action-card:hover {
+    background-color: #eef2f6;
+    border-color: var(--brand-navy);
+  }
+
+  .quick-action-card.accent-saffron:hover {
+    border-left-color: var(--accent-saffron);
+  }
+
+  .qa-text {
+    display: flex;
+    flex-direction: column;
+    gap: 0.12rem;
+  }
+
+  .qa-title {
     font-size: var(--text-sm);
-    color: var(--color-ink-muted);
+    font-weight: 700;
+    color: var(--brand-navy);
   }
 
-  .strip-link {
-    min-height: 2.5rem;
-    font-size: var(--text-sm);
+  .qa-desc {
+    font-size: var(--text-xs);
+    color: var(--text-muted);
+    line-height: 1.35;
   }
 
-  .closing-strip-list {
+  .qa-chevron {
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  /* Department list card */
+  .dept-list {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: grid;
-    gap: var(--space-2);
   }
 
-  .closing-strip-anchor {
+  .dept-list li + li {
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .dept-list-link {
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    background-color: var(--color-bg);
-    border: var(--border-ink);
-    border-radius: var(--radius-sm);
-    text-decoration: none;
-    color: var(--color-ink);
-    font-weight: 700;
-  }
-
-  .closing-strip-anchor:hover {
-    background-color: var(--color-accent);
-    color: var(--color-on-accent);
-  }
-
-  .strip-cycle {
-    font-family: var(--font-heading);
-    font-size: var(--text-xs);
-    font-weight: 800;
-    padding: 0.15rem 0.45rem;
-    background-color: var(--color-accent);
-    color: var(--color-on-accent);
-    border: 1.5px solid var(--color-ink);
-  }
-
-  .strip-title {
-    flex: 1 1 12rem;
-    font-family: var(--font-heading);
-    font-weight: 800;
-    text-decoration: underline;
-    text-decoration-thickness: 2px;
-  }
-
-  .strip-meta {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
+    padding: 0.55rem 0.9rem;
     font-size: var(--text-sm);
-  }
-
-  .strip-countdown {
-    padding: 0.15rem 0.5rem;
-    background-color: var(--color-status-closing);
-    color: var(--color-on-status-closing);
-    border: 1.5px solid var(--color-ink);
-    border-radius: 2px;
-    font-family: var(--font-heading);
-    font-size: var(--text-xs);
-    font-weight: 800;
-  }
-
-  .dept-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-    gap: var(--space-3);
-  }
-
-  .dept-tile {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: var(--space-2);
-    padding: var(--space-4);
+    font-weight: 500;
+    color: var(--text-primary);
     text-decoration: none;
-    color: var(--color-ink);
   }
 
-  .dept-tile:hover {
-    background-color: var(--color-accent);
-    color: var(--color-on-accent);
+  .dept-list-link:hover {
+    background-color: var(--bg-surface-muted);
+    color: var(--brand-navy);
   }
 
-  .dept-name {
-    font-family: var(--font-heading);
-    font-size: var(--text-lg);
-    font-weight: 800;
-  }
-
-  .dept-count {
-    font-size: var(--text-sm);
+  .dept-list-count {
+    font-size: var(--text-xs);
     font-weight: 700;
-    color: var(--color-ink-muted);
+    color: var(--brand-navy);
+    background-color: var(--bg-surface-muted);
+    border: 1px solid var(--border-subtle);
+    border-radius: 3px;
+    padding: 0.05rem 0.45rem;
   }
 
-  .dept-tile:hover .dept-count {
-    color: var(--color-ink);
-  }
-
-  .directory-wrap {
+  /* Filterable Directory Section */
+  .directory-section {
     display: grid;
-    gap: var(--space-5);
+    gap: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border-subtle);
+  }
+
+  .directory-heading {
+    margin: 0;
+    font-size: var(--text-xl);
+    color: var(--brand-navy);
   }
 
   .status-groups {
     display: grid;
-    gap: var(--space-6);
+    gap: var(--space-5);
   }
 
-  .home-section h2 {
+  .group-heading {
     margin-bottom: var(--space-3);
+    padding-bottom: 0.35rem;
+    border-bottom: 2px solid var(--brand-navy);
+    font-size: var(--text-base);
+    color: var(--brand-navy);
   }
 
   .jobs-grid {
@@ -339,8 +685,7 @@ function formatCountdown(days: number | null): string | null {
     gap: var(--space-4);
   }
 
-  .empty-filter-box,
-  .empty-prod-box {
+  .empty-filter-box {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -348,9 +693,14 @@ function formatCountdown(days: number | null): string | null {
     gap: var(--space-3);
   }
 
-  .empty-filter-box p,
-  .empty-prod-box p {
+  .empty-filter-box p {
     margin: 0;
     font-weight: 600;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .quick-action-card {
+      transition: none;
+    }
   }
 </style>

@@ -17,6 +17,8 @@ description: "Data modeling, cycle separation, and official-domain allowlist rul
 - Support optional `time` strings on deadlines (e.g., `17:00 IST`) when portals close before midnight.
 
 ## Domain Allowlist Enforcement
-- Every URL in `links[].url`, `syllabusPdf`, and `sources[]` must pass `src/config/allowedDomains.ts`.
+- Every URL in `links[].url`, `syllabusPdf`, and `sources[]` must pass `src/config/allowedDomains.ts` (backed by `shared/allowed-domains.json`).
+- Allowed suffixes include `*.gov.in` (including `*.hp.gov.in`) and `*.nic.in`.
+- Verified statutory, university, and bank domains are explicitly allowed alongside `*.gov.in` and `*.nic.in`: `hpbose.org`, `hpseb.in`, `hpscb.bank.in`, `aiimsbilaspur.edu.in`, `hpushimla.in`, `yspuniversity.ac.in`, and `uhf.ac.in` (and their subdomains such as `recruitment.hpushimla.in`).
 - `example.gov.in` is allowed **only** when sample mode (`PUBLIC_INCLUDE_SAMPLES=true`) is enabled.
 - Validation and build scripts must fail loudly with the exact filename and offending URL if any link falls outside the allowlist.

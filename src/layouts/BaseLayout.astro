@@ -5,9 +5,7 @@ import '../styles/print.css';
 import Header from '../components/Header.astro';
 import Footer from '../components/Footer.astro';
 import Disclaimer from '../components/Disclaimer.astro';
-import SampleBanner from '../components/SampleBanner.astro';
 import { getTranslations, localePath, stripLocalePrefix, type Locale } from '../i18n';
-import { isSampleModeEnabled } from '../lib/jobs';
 
 interface Props {
   title: string;
@@ -15,6 +13,7 @@ interface Props {
   locale?: Locale;
   ogType?: 'website' | 'article';
   noindex?: boolean;
+  pagefindIgnore?: boolean;
 }
 
 const {
@@ -23,11 +22,11 @@ const {
   locale = 'en',
   ogType = 'website',
   noindex = false,
+  pagefindIgnore = false,
 } = Astro.props;
 
 const t = getTranslations(locale);
 const fullTitle = title === t.siteName ? title : `${title} — ${t.siteName}`;
-const showSampleBanner = isSampleModeEnabled();
 
 const basePath = stripLocalePrefix(Astro.url.pathname);
 const enPath = localePath(basePath, 'en');
@@ -42,8 +41,9 @@ const ogImageUrl = new URL('/og-default.png', siteBase).toString();
 const ogLocale = locale === 'hi' ? 'hi_IN' : 'en_IN';
 const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN?.trim();
 
+// Non-state geometric portal emblem (navy square + document check mark + saffron bar)
 const faviconSvg = encodeURIComponent(
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="2" y="2" width="28" height="28" rx="3" fill="#1D3FD8" stroke="#111111" stroke-width="2.5"/><rect x="6" y="6" width="8" height="8" fill="#FFC700" stroke="#111111" stroke-width="2"/><path d="M11 20l4 4 9-10" stroke="#FFFFFF" stroke-width="3" fill="none"/></svg>',
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="1" y="1" width="30" height="30" rx="4" fill="#0d3b66"/><rect x="1" y="27" width="30" height="4" rx="1" fill="#d96b14"/><path d="M9 16l4.5 4.5L23 11" stroke="#ffffff" stroke-width="3" fill="none" stroke-linecap="square" stroke-linejoin="miter"/></svg>',
 );
 ---
 
@@ -52,7 +52,7 @@ const faviconSvg = encodeURIComponent(
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#FAF7F0" />
+    <meta name="theme-color" content="#0d3b66" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
@@ -85,15 +85,21 @@ const faviconSvg = encodeURIComponent(
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans:wght@400;500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap"
     />
+    <script is:inline>
+      try {
+        var s = localStorage.getItem('sarkari-saaf:font-scale');
+        if (s === 'sm' || s === 'md' || s === 'lg') {
+          document.documentElement.setAttribute('data-font-scale', s);
+        }
+      } catch (e) {}
+    </script>
     <slot name="head" />
   </head>
-  <body>
-    <a class="skip-link" href="#main-content">{t.nav.skipToContent}</a>
+  <body data-pagefind-ignore={pagefindIgnore ? 'all' : undefined}>
     <Header locale={locale} />
     <Disclaimer locale={locale} />
-    {showSampleBanner && <SampleBanner locale={locale} />}
     <main id="main-content" tabindex="-1">
       <slot />
     </main>

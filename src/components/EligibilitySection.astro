@@ -22,6 +22,14 @@ const hasTopFacts = Boolean(
     eligibility.education ||
     eligibility.nationality,
 );
+const hasAnyContent = Boolean(
+  hasTopFacts ||
+    (eligibility.ageRelaxation && eligibility.ageRelaxation.length > 0) ||
+    (eligibility.postOverrides && eligibility.postOverrides.length > 0) ||
+    (eligibility.physicalStandards && eligibility.physicalStandards.length > 0) ||
+    (eligibility.otherRequirements && eligibility.otherRequirements.length > 0),
+);
+if (!hasAnyContent) return;
 ---
 
 <section id="eligibility" class="job-section card" aria-labelledby="heading-eligibility">

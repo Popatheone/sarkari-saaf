@@ -120,7 +120,6 @@ function checkDateOrdering(file: string, job: JobPosting, errors: ValidationErro
 function main(): void {
   const rootDir = process.cwd();
   const jobsDir = path.join(rootDir, 'src', 'content', 'jobs');
-  const includeSamples = process.env.PUBLIC_INCLUDE_SAMPLES === 'true';
   const draftFile = process.env.SARKARI_SAAF_VALIDATE_FILE;
 
   if (!fs.existsSync(jobsDir)) {
@@ -193,20 +192,15 @@ function main(): void {
 
     checkDateOrdering(displayName, job, errors);
 
-    // Domain allowlist checks:
-    // - Production postings (`sample: false`) NEVER allow `example.gov.in`.
-    // - Sample postings (`sample: true`) are only built/domain-checked in sample mode;
-    //   when `PUBLIC_INCLUDE_SAMPLES=true`, `example.gov.in` is allowed for `sample: true` entries only.
-    if (!job.sample || includeSamples) {
-      const allowSampleDomains = job.sample && includeSamples;
-      for (const { field, url } of extractJobUrls(job)) {
-        const check = isAllowedUrl(url, { allowSampleDomains });
-        if (!check.allowed) {
-          errors.push({
-            file: displayName,
-            message: `Disallowed URL in ${field}: "${url}" (${check.reason})`,
-          });
-        }
+    // Strict production domain allowlist check: reject placeholder domains
+    // (including `example.gov.in`) and non-official URLs unconditionally.
+    for (const { field, url } of extractJobUrls(job)) {
+      const check = isAllowedUrl(url);
+      if (!check.allowed) {
+        errors.push({
+          file: displayName,
+          message: `Disallowed URL in ${field}: "${url}" (${check.reason})`,
+        });
       }
     }
 
@@ -242,18 +236,7 @@ function main(): void {
   }
 
   const totalCount = parsedJobs.size;
-  const sampleCount = [...parsedJobs.values()].filter((j) => j.data.sample).length;
-  const prodCount = totalCount - sampleCount;
-
-  if (includeSamples) {
-    console.log(
-      `Validated ${totalCount} job file(s) (${prodCount} production, ${sampleCount} sample; sample mode ON).`,
-    );
-  } else {
-    console.log(
-      `Validated ${totalCount} job file(s) schema & dates (${prodCount} production domain-checked; ${sampleCount} sample excluded from production build).`,
-    );
-  }
+  console.log(`Validated ${totalCount} production job file(s) (schema, dates, and official domains).`);
 }
 
 main();

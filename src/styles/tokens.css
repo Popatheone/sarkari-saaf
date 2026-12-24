@@ -1,68 +1,85 @@
 :root {
-  /* Palette — bold, flat, high-contrast */
-  --color-bg: #FAF7F0;
-  --color-surface: #FFFFFF;
-  --color-surface-muted: #EFEAE0;
-  --color-ink: #111111;
-  --color-ink-muted: #3D3B36;
+  /* UX4G / NIC S3WaaS Institutional Palette */
+  --bg-page: #f3f5f8;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #eef2f6;
+  --brand-navy: #0d3b66;
+  --brand-navy-dark: #082642;
+  --accent-saffron: #d96b14;
+  --accent-saffron-dark: #b8560d;
+  --status-open: #15803d;
+  --status-closing: #b45309;
+  --status-upcoming: #0d3b66;
+  --status-closed: #b91c1c;
+  --status-result: #1d4ed8;
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+  --border-subtle: #cbd5e1;
 
-  --color-primary: #1D3FD8;
-  --color-primary-hover: #1530AD;
-  --color-on-primary: #FFFFFF;
+  /* Semantic aliases (used across existing components) */
+  --color-bg: var(--bg-page);
+  --color-surface: var(--bg-surface);
+  --color-surface-muted: var(--bg-surface-muted);
+  --color-ink: var(--text-primary);
+  --color-ink-muted: var(--text-muted);
 
-  --color-accent: #FFC700;
-  --color-on-accent: #111111;
+  --color-primary: var(--brand-navy);
+  --color-primary-hover: var(--brand-navy-dark);
+  --color-on-primary: #ffffff;
 
-  /* Status tokens — chosen for WCAG AA contrast with paired ink */
-  --color-status-open: #0F9D58;
-  --color-on-status-open: #111111;
+  --color-accent: var(--accent-saffron);
+  --color-on-accent: #ffffff;
 
-  --color-status-closing: #F26B1D;
-  --color-on-status-closing: #111111;
+  /* Status tokens — WCAG AA >= 4.5:1 with paired foreground */
+  --color-status-open: var(--status-open);
+  --color-on-status-open: #ffffff;
 
-  --color-status-closed: #D62828;
-  --color-on-status-closed: #FFFFFF;
+  --color-status-closing: var(--status-closing);
+  --color-on-status-closing: #ffffff;
 
-  --color-status-upcoming: #FFC700;
-  --color-on-status-upcoming: #111111;
+  --color-status-closed: var(--status-closed);
+  --color-on-status-closed: #ffffff;
 
-  --color-status-result: #1D3FD8;
-  --color-on-status-result: #FFFFFF;
+  --color-status-upcoming: var(--status-upcoming);
+  --color-on-status-upcoming: #ffffff;
 
-  /* Typography */
-  --font-heading: 'Archivo', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-body: 'Noto Sans', 'Noto Sans Devanagari', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --color-status-result: var(--status-result);
+  --color-on-status-result: #ffffff;
+
+  /* Typography — single unified institutional stack */
+  --font-heading: 'Noto Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+  --font-body: 'Noto Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Consolas, monospace;
 
-  --text-xs: 0.8125rem;   /* 13px */
-  --text-sm: 0.9375rem;   /* 15px */
-  --text-base: 1.0625rem; /* 17px */
-  --text-lg: 1.25rem;     /* 20px */
-  --text-xl: 1.5rem;      /* 24px */
-  --text-2xl: 2rem;       /* 32px */
-  --text-3xl: 2.5rem;     /* 40px */
+  --text-xs: 0.75rem;      /* 12px */
+  --text-sm: 0.875rem;     /* 14px */
+  --text-base: 0.9375rem;  /* 15px */
+  --text-lg: 1.125rem;     /* 18px */
+  --text-xl: 1.25rem;      /* 20px */
+  --text-2xl: 1.5rem;      /* 24px */
+  --text-3xl: 1.875rem;    /* 30px */
 
-  /* Borders & Hard Shadows */
-  --border-width: 2px;
-  --border-ink: var(--border-width) solid var(--color-ink);
+  /* Geometry — flat, sharp rectangular containers */
+  --border-width: 1px;
+  --border-ink: var(--border-width) solid var(--border-subtle);
   --radius-none: 0px;
-  --radius-sm: 2px;
+  --radius-sm: 4px;
   --radius-md: 4px;
-  --radius-lg: 6px;
-  --shadow-hard: 4px 4px 0 var(--color-ink);
-  --shadow-hard-sm: 2px 2px 0 var(--color-ink);
+  --radius-lg: 4px;
+  --shadow-hard: none;
+  --shadow-hard-sm: none;
 
   /* Spacing scale */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
-  --space-5: 1.5rem;
-  --space-6: 2rem;
-  --space-7: 3rem;
-  --space-8: 4rem;
+  --space-5: 1.25rem;
+  --space-6: 1.75rem;
+  --space-7: 2.5rem;
+  --space-8: 3.5rem;
 
   /* Layout */
-  --container-max: 72rem;
-  --focus-ring: 3px solid var(--color-primary);
+  --container-max: 76rem;
+  --focus-ring: 2px solid var(--accent-saffron);
 }

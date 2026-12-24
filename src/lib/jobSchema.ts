@@ -78,7 +78,7 @@ export const jobLinkSchema = z.object({
   label: z.string().min(1),
   stage: linkStageSchema,
   url: z.string().url(),
-  lastVerified: isoDateSchema,
+  lastVerified: isoDateSchema.optional(),
   note: z.string().min(1).optional(),
 });
 
@@ -157,72 +157,87 @@ export const uploadSpecSchema = z.object({
   note: z.string().min(1).optional(),
 });
 
-export const jobSchema = z.object({
-  id: z
-    .string()
-    .min(1)
-    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'id must be lowercase kebab-case'),
-  title: z.string().min(1),
-  shortTitle: z.string().min(1),
-  cycle: z.string().min(1),
-  organization: z.string().min(1),
-  department: z.string().min(1),
-  category: z.array(z.string().min(1)).min(1),
-  state: z.string().min(1),
-  qualification: z.array(z.string().min(1)).min(1),
-  vacancies: z.number().int().nonnegative().nullable().optional(),
-  vacancyBreakdown: z
-    .array(
-      z.object({
-        post: z.string().min(1),
-        count: z.number().int().nonnegative().nullable(),
-      }),
-    )
-    .optional(),
-  status: jobStatusSchema.default('auto'),
-  summary: z.string().min(1),
-  summary_hi: z.string().min(1).optional(),
-  importantDates: z.array(importantDateSchema).min(1),
-  links: z.array(jobLinkSchema).min(1),
-  fees: z.array(feeItemSchema).optional(),
-  paymentModes: z.array(z.string().min(1)).optional(),
-  eligibility: eligibilitySchema.optional(),
-  selectionProcess: z.array(z.string().min(1)).optional(),
-  examPattern: examPatternSchema.optional(),
-  syllabus: z.array(syllabusSubjectSchema).optional(),
-  syllabusPdf: z.string().url().nullable().optional(),
-  documentsChecklist: z.array(z.string().min(1)).optional(),
-  uploadSpecs: z.array(uploadSpecSchema).optional(),
-  commonMistakes: z.array(z.string().min(1)).optional(),
-  commonMistakes_hi: z.array(z.string().min(1)).optional(),
-  helpline: z
-    .object({
-      phone: z.string().min(1).optional(),
-      email: z.string().min(1).optional(),
-      hours: z.string().min(1).optional(),
-    })
-    .optional(),
-  faqs: z
-    .array(
-      z.object({
-        q: z.string().min(1),
-        a: z.string().min(1),
-      }),
-    )
-    .optional(),
-  relatedCycles: z.array(z.string().min(1)).optional(),
-  updates: z
-    .array(
-      z.object({
-        date: isoDateSchema,
-        text: z.string().min(1),
-      }),
-    )
-    .optional(),
-  sources: z.array(z.string().url()).min(1),
-  sample: z.boolean().default(false),
-  lastReviewed: isoDateSchema,
-});
+export const jobSchema = z
+  .object({
+    id: z
+      .string()
+      .min(1)
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'id must be lowercase kebab-case'),
+    title: z.string().min(1),
+    shortTitle: z.string().min(1).optional(),
+    cycle: z.string().min(1).optional(),
+    advertisementNumber: z.string().min(1).optional(),
+    organization: z.string().min(1),
+    department: z.string().min(1).optional(),
+    category: z.array(z.string().min(1)).optional(),
+    state: z.string().min(1).optional(),
+    qualification: z.array(z.string().min(1)).optional(),
+    vacancies: z.number().int().nonnegative().nullable().optional(),
+    vacancyBreakdown: z
+      .array(
+        z.object({
+          post: z.string().min(1),
+          count: z.number().int().nonnegative().nullable(),
+        }),
+      )
+      .optional(),
+    status: jobStatusSchema.default('auto'),
+    summary: z.string().min(1).optional(),
+    summary_hi: z.string().min(1).optional(),
+    importantDates: z.array(importantDateSchema).min(1),
+    links: z.array(jobLinkSchema).min(1),
+    fees: z.array(feeItemSchema).optional(),
+    paymentModes: z.array(z.string().min(1)).optional(),
+    eligibility: eligibilitySchema.optional(),
+    selectionProcess: z.array(z.string().min(1)).optional(),
+    examPattern: examPatternSchema.optional(),
+    syllabus: z.array(syllabusSubjectSchema).optional(),
+    syllabusPdf: z.string().url().nullable().optional(),
+    documentsChecklist: z.array(z.string().min(1)).optional(),
+    uploadSpecs: z.array(uploadSpecSchema).optional(),
+    commonMistakes: z.array(z.string().min(1)).optional(),
+    commonMistakes_hi: z.array(z.string().min(1)).optional(),
+    helpline: z
+      .object({
+        phone: z.string().min(1).optional(),
+        email: z.string().min(1).optional(),
+        hours: z.string().min(1).optional(),
+      })
+      .optional(),
+    faqs: z
+      .array(
+        z.object({
+          q: z.string().min(1),
+          a: z.string().min(1),
+        }),
+      )
+      .optional(),
+    relatedCycles: z.array(z.string().min(1)).optional(),
+    updates: z
+      .array(
+        z.object({
+          date: isoDateSchema,
+          text: z.string().min(1),
+        }),
+      )
+      .optional(),
+    sources: z.array(z.string().url()).optional(),
+    sample: z.literal(false, { message: 'Sample/placeholder postings are not allowed in production.' }).default(false),
+    lastReviewed: isoDateSchema.optional(),
+  })
+  .refine(
+    (job) =>
+      job.importantDates.some(
+        (d) =>
+          (d.type === 'application-end' || d.type === 'notification') &&
+          Boolean(d.date ?? d.start ?? d.end),
+      ),
+    {
+      message:
+        'importantDates must include at least one key date (application-end or notification) with a valid date',
+      path: ['importantDates'],
+    },
+  );
 
 export type JobPosting = z.infer<typeof jobSchema>;
 export type ComputedJobStatus = 'upcoming' | 'open' | 'closing-soon' | 'closed' | 'result-out';

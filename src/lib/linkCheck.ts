@@ -32,7 +32,6 @@ export interface LinkCheckJobGroup {
 export interface LinkCheckReport {
   generatedAtUtc: string;
   generatedDateIst: string;
-  includeSamples: boolean;
   totals: Record<LinkCheckStatus, number> & {
     totalUrls: number;
     fatalCount: number;
@@ -102,14 +101,13 @@ export function classifyHttpResponse(params: {
   finalUrl: string;
   redirected: boolean;
   httpStatus: number;
-  allowSampleDomains: boolean;
 }): {
   status: LinkCheckStatus;
   finalUrl?: string;
   redirectOutsideAllowlist?: boolean;
   detail?: string;
 } {
-  const { originalUrl, finalUrl, redirected, httpStatus, allowSampleDomains } = params;
+  const { originalUrl, finalUrl, redirected, httpStatus } = params;
 
   if (httpStatus === 404 || httpStatus === 410) {
     return {
@@ -136,7 +134,7 @@ export function classifyHttpResponse(params: {
   }
 
   if (redirected && finalUrl && finalUrl !== originalUrl) {
-    const domainCheck = isAllowedUrl(finalUrl, { allowSampleDomains });
+    const domainCheck = isAllowedUrl(finalUrl);
     return {
       status: 'redirected',
       finalUrl,
@@ -163,9 +161,8 @@ export function buildLinkCheckReport(params: {
   results: LinkCheckResult[];
   generatedAtUtc: string;
   generatedDateIst: string;
-  includeSamples: boolean;
 }): LinkCheckReport {
-  const { results, generatedAtUtc, generatedDateIst, includeSamples } = params;
+  const { results, generatedAtUtc, generatedDateIst } = params;
 
   const totals: LinkCheckReport['totals'] = {
     totalUrls: results.length,
@@ -200,7 +197,6 @@ export function buildLinkCheckReport(params: {
   return {
     generatedAtUtc,
     generatedDateIst,
-    includeSamples,
     totals,
     hasFatalErrors: totals.fatalCount > 0,
     jobs,
@@ -214,7 +210,6 @@ export function formatMarkdownReport(report: LinkCheckReport): string {
     '',
     `- **Generated (IST date):** ${report.generatedDateIst}`,
     `- **Generated (UTC):** ${report.generatedAtUtc}`,
-    `- **Sample mode:** ${report.includeSamples ? 'ON (`sample: true` included)' : 'OFF (production entries only)'}`,
     `- **Total URLs checked:** ${totals.totalUrls}`,
     `- **Fatal errors (\`not-found\` or off-allowlist redirect):** ${totals.fatalCount}`,
     '',
