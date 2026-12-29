@@ -24,7 +24,7 @@
     "parse:gui": "cd parser && uv run parse gui"
   },
   "dependencies": {
-    "astro": "7.4.1"
+    "astro": "7.5.3"
   },
   "devDependencies": {
     "pagefind": "^1.6.0",
