@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseDocument } from 'yaml';
 import { getTodayIST } from '../src/lib/dates.ts';
-import { extractJobUrls } from '../src/lib/domains.ts';
+import { extractJobUrls, isAllowedUrl } from '../src/lib/domains.ts';
 import { jobSchema, type JobPosting } from '../src/lib/jobSchema.ts';
 import {
   buildLinkCheckReport,
@@ -10,13 +10,17 @@ import {
   extractErrorMessage,
   formatMarkdownReport,
   isTlsChainError,
+  isLegacyRenegotiationError,
   type LinkCheckResult,
 } from '../src/lib/linkCheck.ts';
 
 const REQUEST_TIMEOUT_MS = 15_000;
 const MAX_RETRIES = 2; // 3 total attempts
+const MAX_REDIRECTS = 5;
 const CONCURRENCY = 2;
 const BACKOFF_MS = [1000, 2500] as const;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const STRICT_HOSTS = process.env.SARKARI_SAAF_STRICT_HOSTS === 'true';
 
 const REALISTIC_HEADERS: Record<string, string> = {
   'User-Agent':
@@ -55,7 +59,7 @@ async function fetchWithTimeout(
     return await fetch(url, {
       method,
       headers: REALISTIC_HEADERS,
-      redirect: 'follow',
+      redirect: 'manual',
       signal: controller.signal,
     });
   } finally {
@@ -63,22 +67,90 @@ async function fetchWithTimeout(
   }
 }
 
+async function fetchFollowAllowlisted(
+  initialUrl: string,
+  method: 'HEAD' | 'GET',
+): Promise<
+  | { kind: 'response'; response: Response; finalUrl: string; redirected: boolean }
+  | { kind: 'blocked-redirect'; finalUrl: string; httpStatus: number; reason: string }
+  | { kind: 'bad-redirect'; finalUrl: string; httpStatus: number; detail: string }
+> {
+  let currentUrl = initialUrl;
+  let currentMethod: 'HEAD' | 'GET' = method;
+  let redirected = false;
+
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
+    const response = await fetchWithTimeout(currentUrl, currentMethod);
+    if (!REDIRECT_STATUSES.has(response.status)) {
+      return { kind: 'response', response, finalUrl: currentUrl, redirected };
+    }
+
+    const location = response.headers.get('location');
+    await response.body?.cancel().catch(() => {});
+    if (!location) {
+      return {
+        kind: 'bad-redirect',
+        finalUrl: currentUrl,
+        httpStatus: response.status,
+        detail: `HTTP ${response.status} redirect missing Location header`,
+      };
+    }
+
+    let nextUrl: string;
+    try {
+      nextUrl = new URL(location, currentUrl).toString();
+    } catch {
+      return {
+        kind: 'bad-redirect',
+        finalUrl: currentUrl,
+        httpStatus: response.status,
+        detail: `HTTP ${response.status} redirect has invalid Location URL`,
+      };
+    }
+
+    const domainCheck = isAllowedUrl(nextUrl, { strictHosts: STRICT_HOSTS });
+    if (!domainCheck.allowed) {
+      return {
+        kind: 'blocked-redirect',
+        finalUrl: nextUrl,
+        httpStatus: response.status,
+        reason: domainCheck.reason ?? 'Disallowed redirect target',
+      };
+    }
+
+    if (response.status === 303) {
+      currentMethod = 'GET';
+    }
+    currentUrl = nextUrl;
+    redirected = true;
+  }
+
+  return {
+    kind: 'bad-redirect',
+    finalUrl: currentUrl,
+    httpStatus: 302,
+    detail: `Exceeded maximum redirect limit (${MAX_REDIRECTS})`,
+  };
+}
+
 async function checkSingleUrlOnce(
   url: string,
 ): Promise<Omit<LinkCheckResult, 'jobId' | 'jobTitle' | 'cycle' | 'field' | 'url' | 'attempts'>> {
-  let response: Response | null = null;
+  let outcome: Awaited<ReturnType<typeof fetchFollowAllowlisted>>;
 
   try {
-    response = await fetchWithTimeout(url, 'HEAD');
-    const shouldFallbackGet =
-      response.status === 405 ||
-      response.status === 403 ||
-      response.status === 400 ||
-      response.status === 501;
+    outcome = await fetchFollowAllowlisted(url, 'HEAD');
+    if (outcome.kind === 'response') {
+      const shouldFallbackGet =
+        outcome.response.status === 405 ||
+        outcome.response.status === 403 ||
+        outcome.response.status === 400 ||
+        outcome.response.status === 501;
 
-    if (shouldFallbackGet) {
-      await response.body?.cancel().catch(() => {});
-      response = await fetchWithTimeout(url, 'GET');
+      if (shouldFallbackGet) {
+        await outcome.response.body?.cancel().catch(() => {});
+        outcome = await fetchFollowAllowlisted(url, 'GET');
+      }
     }
   } catch (headErr) {
     // Some government servers reset HEAD connections; fall back to GET before classifying
@@ -88,15 +160,21 @@ async function checkSingleUrlOnce(
         detail: `TLS chain error: ${extractErrorMessage(headErr)}`,
       };
     }
+    if (isLegacyRenegotiationError(headErr)) {
+      return { status: 'unverified', detail: 'Could not be checked: server requires unsafe legacy TLS renegotiation' };
+    }
 
     try {
-      response = await fetchWithTimeout(url, 'GET');
+      outcome = await fetchFollowAllowlisted(url, 'GET');
     } catch (getErr) {
       if (isTlsChainError(getErr)) {
         return {
           status: 'blocked/manual-verify',
           detail: `TLS chain error: ${extractErrorMessage(getErr)}`,
         };
+      }
+      if (isLegacyRenegotiationError(getErr)) {
+        return { status: 'unverified', detail: 'Could not be checked: server requires unsafe legacy TLS renegotiation' };
       }
       const msg = extractErrorMessage(getErr);
       const isTimeout =
@@ -109,18 +187,38 @@ async function checkSingleUrlOnce(
     }
   }
 
+  if (outcome.kind === 'blocked-redirect') {
+    return {
+      status: 'redirected',
+      httpStatus: outcome.httpStatus,
+      finalUrl: outcome.finalUrl,
+      redirectOutsideAllowlist: true,
+      detail: `Off-allowlist redirect blocked before connecting to ${outcome.finalUrl} (${outcome.reason})`,
+    };
+  }
+
+  if (outcome.kind === 'bad-redirect') {
+    return {
+      status: 'unreachable/timeout',
+      httpStatus: outcome.httpStatus,
+      finalUrl: outcome.finalUrl,
+      detail: outcome.detail,
+    };
+  }
+
+  const { response, finalUrl, redirected } = outcome;
   try {
     await response.body?.cancel().catch(() => {});
   } catch {
     // Ignore body cancellation errors
   }
 
-  const finalUrl = response.url || url;
   const classified = classifyHttpResponse({
     originalUrl: url,
     finalUrl,
-    redirected: response.redirected,
+    redirected,
     httpStatus: response.status,
+    strictHosts: STRICT_HOSTS,
   });
 
   return {
@@ -268,6 +366,7 @@ async function main(): Promise<void> {
     `Link check complete: ${report.totals.totalUrls} URL(s) across ${jobs.length} job(s). ` +
       `ok=${report.totals.ok}, redirected=${report.totals.redirected}, ` +
       `blocked/manual-verify=${report.totals['blocked/manual-verify']}, ` +
+      `unverified=${report.totals.unverified}, ` +
       `server-error=${report.totals['server-error']}, ` +
       `unreachable/timeout=${report.totals['unreachable/timeout']}, ` +
       `not-found=${report.totals['not-found']}, fatal=${report.totals.fatalCount}.`,

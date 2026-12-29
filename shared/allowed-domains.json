@@ -14,5 +14,8 @@
     "yspuniversity.ac.in",
     "uhf.ac.in"
   ],
-  "sampleOnly": ["example.gov.in"]
+  "sampleOnly": ["example.gov.in"],
+  "hosts": ["hppsc.hp.gov.in", "hpscb.bank.in"],
+  "strictHosts": false,
+  "externalServices": ["wa.me"]
 }

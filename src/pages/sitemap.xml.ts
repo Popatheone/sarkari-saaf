@@ -17,7 +17,7 @@ export const GET: APIRoute = async ({ site, url }) => {
   const departments = getDepartmentCatalog(jobs);
 
   const entries: Array<{ loc: string; lastmod?: string }> = [];
-  const staticRoutes = ['/', '/closing-soon', '/search', '/about'];
+  const staticRoutes = ['/', '/closing-soon', '/search', '/about', '/privacy'];
 
   for (const route of staticRoutes) {
     entries.push({ loc: new URL(localePath(route, 'en'), baseUrl).toString() });

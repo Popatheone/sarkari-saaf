@@ -184,6 +184,56 @@ def set_draft_status(session: Session, draft_id: int, status: DraftStatus) -> Dr
     return draft
 
 
+def truncation_review(draft: Draft) -> tuple[list[int], bool, list[str]]:
+    """Return omitted pages, acknowledgement state, and stored review warnings."""
+    try:
+        records = json.loads(draft.raw_extraction_json or "[]")
+    except json.JSONDecodeError:
+        records = []
+    pages = sorted(
+        {
+            int(page)
+            for item in records
+            if isinstance(item, dict)
+            for page in item.get("truncation_pages", [])
+            if isinstance(page, int) and page > 0
+        }
+    )
+    warnings = list(
+        dict.fromkeys(
+            warning
+            for item in records
+            if isinstance(item, dict)
+            for warning in item.get("warnings", [])
+            if isinstance(warning, str)
+        )
+    )
+    acknowledged = not pages or all(
+        bool(item.get("truncation_acknowledged"))
+        for item in records
+        if isinstance(item, dict) and item.get("truncation_pages")
+    )
+    return pages, acknowledged, warnings
+
+
+def acknowledge_truncation(session: Session, draft_id: int) -> Draft | None:
+    draft = session.get(Draft, draft_id)
+    if draft is None:
+        return None
+    try:
+        records = json.loads(draft.raw_extraction_json or "[]")
+    except json.JSONDecodeError:
+        records = []
+    for item in records:
+        if isinstance(item, dict) and item.get("truncation_pages"):
+            item["truncation_acknowledged"] = True
+    draft.raw_extraction_json = json.dumps(records, ensure_ascii=False)
+    session.add(draft)
+    session.commit()
+    session.refresh(draft)
+    return draft
+
+
 def _slugify(value: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-")
     return slug or "recruitment-draft"
@@ -311,6 +361,12 @@ def draft_to_job_yaml(draft: Draft) -> dict[str, Any]:
 
 def export_draft_yaml(draft: Draft, out_dir: Path) -> Path:
     """Write an approved draft as a YAML file in out_dir."""
+    pages, acknowledged, _warnings = truncation_review(draft)
+    if pages and not acknowledged:
+        raise ValueError(
+            "Publishing is blocked until omitted pages are reviewed and acknowledged: "
+            + ", ".join(str(page) for page in pages)
+        )
     out_dir.mkdir(parents=True, exist_ok=True)
     job = draft_to_job_yaml(draft)
     out_path = out_dir / f"{job['id']}.yaml"

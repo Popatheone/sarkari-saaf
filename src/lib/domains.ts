@@ -1,7 +1,9 @@
 import {
+  ALLOWED_EXACT_HOSTS,
   ALLOWED_DOMAIN_SUFFIXES,
   ALLOWED_EXPLICIT_DOMAINS,
   BLOCKED_PLACEHOLDER_DOMAINS,
+  STRICT_EXACT_HOSTS,
 } from '../config/allowedDomains.ts';
 
 export interface DomainCheckResult {
@@ -23,7 +25,12 @@ export function isPlaceholderHostname(hostname: string): boolean {
   return BLOCKED_PLACEHOLDER_DOMAINS.some((domain) => matchesHostOrSubdomain(host, domain));
 }
 
-export function isAllowedUrl(rawUrl: string): DomainCheckResult {
+export interface AllowlistOptions {
+  sampleMode?: boolean;
+  strictHosts?: boolean;
+}
+
+export function isAllowedUrl(rawUrl: string, options: AllowlistOptions = {}): DomainCheckResult {
   let parsed: URL;
   try {
     parsed = new URL(rawUrl);
@@ -31,12 +38,16 @@ export function isAllowedUrl(rawUrl: string): DomainCheckResult {
     return { allowed: false, reason: 'Invalid URL syntax' };
   }
 
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+  if (parsed.protocol !== 'https:') {
     return {
       allowed: false,
       hostname: parsed.hostname,
-      reason: `Unsupported URL protocol "${parsed.protocol}" (expected https: or http:)`,
+      reason: `Unsupported URL protocol "${parsed.protocol}" (expected https:)`,
     };
+  }
+
+  if ((parsed.username || parsed.password) || (parsed.port && parsed.port !== '443')) {
+    return { allowed: false, hostname: parsed.hostname, reason: 'URL credentials or nonstandard port are not allowed' };
   }
 
   const host = normalizeHost(parsed.hostname);
@@ -44,12 +55,26 @@ export function isAllowedUrl(rawUrl: string): DomainCheckResult {
     return { allowed: false, reason: 'URL is missing a hostname' };
   }
 
-  if (isPlaceholderHostname(host)) {
+  if (/[\u0080-\uffff]/.test(host) || host.split('.').some((label) => label.startsWith('xn--'))) {
+    return { allowed: false, hostname: host, reason: 'Internationalized or punycode hostnames are not allowed' };
+  }
+
+  const sampleMode = options.sampleMode ?? false;
+  if (isPlaceholderHostname(host) && !sampleMode) {
     return {
       allowed: false,
       hostname: host,
       reason: `"${host}" is a placeholder domain and is strictly disallowed in production`,
     };
+  }
+
+  if (isPlaceholderHostname(host) && sampleMode) return { allowed: true, hostname: host };
+
+  if (options.strictHosts ?? STRICT_EXACT_HOSTS) {
+    const allowed = ALLOWED_EXACT_HOSTS.some((allowedHost) => host === normalizeHost(allowedHost));
+    return allowed
+      ? { allowed: true, hostname: host }
+      : { allowed: false, hostname: host, reason: `Host "${host}" is not in the exact-host list` };
   }
 
   const matchesExplicit = ALLOWED_EXPLICIT_DOMAINS.some((domain) =>

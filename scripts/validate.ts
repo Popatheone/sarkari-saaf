@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseDocument } from 'yaml';
 import { extractJobUrls, isAllowedUrl } from '../src/lib/domains.ts';
+import { getFreshnessThreshold, isReviewStale } from '../src/lib/freshness.ts';
+import { getTodayIST } from '../src/lib/dates.ts';
 import { jobSchema, type JobPosting } from '../src/lib/jobSchema.ts';
 
 interface ValidationError {
@@ -195,7 +197,9 @@ function main(): void {
     // Strict production domain allowlist check: reject placeholder domains
     // (including `example.gov.in`) and non-official URLs unconditionally.
     for (const { field, url } of extractJobUrls(job)) {
-      const check = isAllowedUrl(url);
+      const check = isAllowedUrl(url, {
+        strictHosts: process.env.SARKARI_SAAF_STRICT_HOSTS === 'true',
+      });
       if (!check.allowed) {
         errors.push({
           file: displayName,
@@ -237,6 +241,20 @@ function main(): void {
 
   const totalCount = parsedJobs.size;
   console.log(`Validated ${totalCount} production job file(s) (schema, dates, and official domains).`);
+  if (!draftFile) {
+    const threshold = getFreshnessThreshold(process.env.PUBLIC_JOB_STALE_AFTER_DAYS);
+    const today = getTodayIST();
+    for (const { file, data } of parsedJobs.values()) {
+      if (!data.cycle) console.warn(`WARN [${file}] missing recruitment cycle.`);
+      if (!data.lastReviewed) {
+        console.warn(`WARN [${file}] missing lastReviewed date.`);
+      } else if (isReviewStale(data.lastReviewed, today, threshold)) {
+        console.warn(
+          `WARN [${file}] lastReviewed ${data.lastReviewed} is older than ${threshold} days; verify before launch.`,
+        );
+      }
+    }
+  }
 }
 
 main();

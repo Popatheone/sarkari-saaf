@@ -87,14 +87,7 @@ const faviconSvg = encodeURIComponent(
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Noto+Sans:wght@400;500;600;700&display=swap"
     />
-    <script is:inline>
-      try {
-        var s = localStorage.getItem('sarkari-saaf:font-scale');
-        if (s === 'sm' || s === 'md' || s === 'lg') {
-          document.documentElement.setAttribute('data-font-scale', s);
-        }
-      } catch (e) {}
-    </script>
+    <script is:inline src="/font-scale.js"></script>
     <slot name="head" />
   </head>
   <body data-pagefind-ignore={pagefindIgnore ? 'all' : undefined}>

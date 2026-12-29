@@ -25,11 +25,14 @@ def _ocr_page_with_pymupdf(
     from PIL import Image
 
     lang = "+".join(languages) if languages else "eng+hin"
-    scale = dpi / 72.0
-    matrix = pymupdf.Matrix(scale, scale)
+    safe_dpi = min(max(72, dpi), 300)
+    safe_dimension = min(max(256, max_image_dimension), 3000)
 
     with pymupdf.open(pdf_path) as doc:
         page = doc.load_page(page_index)
+        page_extent = max(page.rect.width, page.rect.height, 1.0)
+        scale = min(safe_dpi / 72.0, safe_dimension / page_extent)
+        matrix = pymupdf.Matrix(scale, scale)
         pix = page.get_pixmap(matrix=matrix, alpha=False)
         img = Image.frombytes("RGB", (pix.width, pix.height), pix.samples)
 
@@ -57,19 +60,19 @@ def extract_text_from_pdf(
     dpi = int(cfg.get("dpi", 200))
     max_dim = int(cfg.get("max_image_dimension", 1600))
     min_text_chars = int(cfg.get("min_text_chars", 100))
-    max_pages = int(cfg.get("max_pages", 25))
-    max_ocr_pages = int(cfg.get("max_ocr_pages", 10))
+    max_pages = min(max(1, int(cfg.get("max_pages", 25))), 100)
+    max_ocr_pages = min(max(0, int(cfg.get("max_ocr_pages", 10))), max_pages)
 
     cache_file = (cache_dir / f"{pdf_hash}.extract.json") if (cache_dir and pdf_hash) else None
     if cache_file and cache_file.exists():
         try:
             cached = json.loads(cache_file.read_text(encoding="utf-8"))
-            return cached[:max_pages] if max_pages > 0 else cached
+            return cached[:max_pages]
         except (json.JSONDecodeError, OSError):
             pass
 
     reader = PdfReader(str(pdf_path))
-    pages_to_read = reader.pages[:max_pages] if max_pages > 0 else reader.pages
+    pages_to_read = reader.pages[:max_pages]
     results: list[dict[str, Any]] = []
     ocr_count = 0
 
@@ -111,3 +114,8 @@ def extract_text_from_pdf(
         cache_file.write_text(json.dumps(results, ensure_ascii=False), encoding="utf-8")
 
     return results
+
+
+def get_pdf_page_count(pdf_path: Path) -> int:
+    """Return a PDF page count for truncation reporting without rendering pages."""
+    return len(PdfReader(str(pdf_path)).pages)

@@ -53,6 +53,8 @@ export interface TranslationDict {
     verifiedOneDayAgo: string;
     verifiedDaysAgo: string;
     staleWarning: string;
+    linkCouldNotBeChecked: string;
+    outOfDateNotice: string;
     keyFactsTitle: string;
     datesTitle: string;
     todayMarker: string;
@@ -175,6 +177,9 @@ export interface TranslationDict {
     showingCount: string;
     noMatchingJobs: string;
     emptyProductionNotice: string;
+    noOpenApplications: string;
+    dataLastReviewed: string;
+    reviewDateUnavailable: string;
     departmentEmpty: string;
     closingSoonEmpty: string;
     allDepartmentsLink: string;
@@ -193,6 +198,14 @@ export interface TranslationDict {
       verificationBody: string;
       domainsTitle: string;
       domainsBody: string;
+    };
+    privacy: {
+      title: string;
+      description: string;
+      heading: string;
+      body: string[];
+      analyticsEnabled: string;
+      analyticsDisabled: string;
     };
     notFound: {
       title: string;
@@ -265,6 +278,8 @@ export const en: TranslationDict = {
     verifiedOneDayAgo: 'Verified 1 day ago',
     verifiedDaysAgo: 'Verified {days} days ago',
     staleWarning: 'Check before opening: verified over 14 days ago',
+    linkCouldNotBeChecked: 'Could not be checked; confirm on the official site',
+    outOfDateNotice: 'This page may be out of date. Confirm details on the official site.',
     keyFactsTitle: 'Key facts',
     datesTitle: 'Important dates',
     todayMarker: 'Today (IST)',
@@ -391,6 +406,9 @@ export const en: TranslationDict = {
     noMatchingJobs: 'No job postings match the selected filters.',
     emptyProductionNotice:
       'No official notifications published in this category yet.',
+    noOpenApplications: 'No open applications listed right now.',
+    dataLastReviewed: 'Data last reviewed:',
+    reviewDateUnavailable: 'Review date unavailable; confirm details on official sites.',
     departmentEmpty: 'No active postings are listed in this department right now.',
     closingSoonEmpty: 'No active postings are closing within the next 7 days.',
     allDepartmentsLink: 'Back to all postings',
@@ -426,6 +444,19 @@ export const en: TranslationDict = {
       domainsTitle: 'Official-domain allowlist',
       domainsBody:
         'Builds fail automatically if any posting URL points outside the verified government domain allowlist (.gov.in, .nic.in, and explicitly approved recruitment portals).',
+    },
+    privacy: {
+      title: 'Privacy',
+      description: 'What Sarkari Saaf stores and what the website collects.',
+      heading: 'Privacy on Sarkari Saaf',
+      body: [
+        'The site has no accounts, application forms, or server-side database. It does not ask for personal details.',
+        'The checklist saves checked items in localStorage on your device. Font size and language preferences use sessionStorage for the current browser session.',
+        'Fonts are loaded from Google Fonts (fonts.googleapis.com and fonts.gstatic.com), so your browser makes standard requests to Google servers to fetch those font files.',
+        'The site does not set cookies for its own features.',
+      ],
+      analyticsEnabled: 'Cloudflare Web Analytics is enabled. Cloudflare may process request data to provide aggregate site analytics.',
+      analyticsDisabled: 'Cloudflare Web Analytics is not enabled for this build.',
     },
     notFound: {
       title: 'Page not found',

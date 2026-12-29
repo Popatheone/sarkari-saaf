@@ -9,9 +9,12 @@ export approved postings to src/content/jobs/.
 from __future__ import annotations
 
 import asyncio
+import hmac
+import ipaddress
 import json
 import os
 import re
+import secrets
 import threading
 import webbrowser
 from dataclasses import dataclass, field
@@ -25,25 +28,28 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
-from parser.config import PARSER_ROOT, REPO_ROOT, load_config, load_sources, resolve_path
+from parser.config import PARSER_ROOT, REPO_ROOT, load_config, load_env, load_sources, resolve_path
 from parser.draft import (
     Draft,
     DraftStatus,
+    acknowledge_truncation,
     draft_to_job_yaml,
-    export_draft_yaml,
     get_draft,
     init_db,
     list_drafts,
     set_draft_status,
+    truncation_review,
 )
 from parser.fetch import list_local_pdfs
 from parser.pipeline import run_pipeline
+from parser.publish import publish_draft_yaml
 
 IST = ZoneInfo("Asia/Kolkata")
 DEFAULT_EXPORT_DIR = REPO_ROOT / "src" / "content" / "jobs"
 _DRAFT_ID_RE = re.compile(r"^/api/drafts/(\d+)$")
 _DRAFT_STATUS_RE = re.compile(r"^/api/drafts/(\d+)/status$")
 _DRAFT_EXPORT_RE = re.compile(r"^/api/drafts/(\d+)/export$")
+_DRAFT_TRUNCATION_RE = re.compile(r"^/api/drafts/(\d+)/ack-truncation$")
 _ALLOWED_API_KEY_ENVS = ("GEMINI_API_KEY", "NVIDIA_API_KEY")
 
 
@@ -157,6 +163,9 @@ def _serialize_draft_detail(draft: Draft) -> dict[str, Any]:
         "job_preview": job_preview,
         "yaml_preview": yaml_preview,
         "raw_extraction": raw_extraction,
+        "truncation_pages": truncation_review(draft)[0],
+        "truncation_acknowledged": truncation_review(draft)[1],
+        "warnings": truncation_review(draft)[2],
         "reviewed_at": draft.reviewed_at.isoformat() if draft.reviewed_at else None,
         "published_at": draft.published_at.isoformat() if draft.published_at else None,
     }
@@ -175,6 +184,9 @@ class ParserGUIApp:
         self.export_dir = export_dir or DEFAULT_EXPORT_DIR
         self.env_path = env_path or (PARSER_ROOT / ".env")
         self.run_state = RunState()
+        self.sessions: dict[str, str] = {}
+        self.sessions_lock = threading.Lock()
+        self.remote_access_token: str | None = None
 
     def _get_session_factory(self):
         config = load_config(self.config_path)
@@ -312,7 +324,11 @@ class ParserGUIApp:
                     },
                     HTTPStatus.BAD_REQUEST,
                 )
-            out_path = export_draft_yaml(draft, self.export_dir)
+            try:
+                out_path = publish_draft_yaml(draft, self.export_dir, force=force)
+            except (ValueError, RuntimeError, OSError) as exc:
+                pages, _acknowledged, _warnings = truncation_review(draft)
+                return ({"error": str(exc), "pages": pages}, HTTPStatus.BAD_REQUEST)
             updated = set_draft_status(session, draft_id, DraftStatus.PUBLISHED)
             return (
                 {
@@ -321,6 +337,14 @@ class ParserGUIApp:
                 },
                 HTTPStatus.OK,
             )
+
+    def acknowledge_truncation(self, draft_id: int) -> tuple[dict[str, Any], int]:
+        Session, _ = self._get_session_factory()
+        with Session() as session:
+            draft = acknowledge_truncation(session, draft_id)
+            if not draft:
+                return {"error": "Draft not found."}, HTTPStatus.NOT_FOUND
+            return _serialize_draft_detail(draft), HTTPStatus.OK
 
     def start_run(
         self,
@@ -406,31 +430,119 @@ def _make_handler(gui_app: ParserGUIApp):
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+            )
             self.end_headers()
             self.wfile.write(body)
 
-        def _send_html(self, html: str) -> None:
+        def _send_html(self, html: str, session_id: str | None = None) -> None:
             body = html.encode("utf-8")
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
+            )
+            if session_id:
+                self.send_header(
+                    "Set-Cookie",
+                    f"sarkari_parser_session={session_id}; Path=/; HttpOnly; SameSite=Strict",
+                )
             self.end_headers()
             self.wfile.write(body)
+
+        def _valid_host(self) -> bool:
+            raw = self.headers.get("Host", "")
+            try:
+                parsed = urlparse(f"//{raw}")
+                host = (parsed.hostname or "").lower().strip(".")
+                port = parsed.port
+            except ValueError:
+                return False
+            allowed_hosts = {"localhost", "127.0.0.1"}
+            bound_host = str(self.server.server_address[0]).lower().strip("[]")
+            if bound_host not in {"0.0.0.0", "::"}:
+                allowed_hosts.add(bound_host)
+            return host in allowed_hosts and port == int(self.server.server_address[1])
+
+        def _valid_remote_token(self) -> bool:
+            expected = gui_app.remote_access_token
+            if expected is None:
+                return True
+            supplied = self.headers.get("Authorization", "")
+            prefix = "Bearer "
+            return supplied.startswith(prefix) and hmac.compare_digest(
+                supplied[len(prefix):], expected
+            )
+
+        def _session_and_csrf(self) -> tuple[str, str] | None:
+            cookie = self.headers.get("Cookie", "")
+            match = re.search(r"(?:^|;\s*)sarkari_parser_session=([A-Za-z0-9_-]+)", cookie)
+            if not match:
+                return None
+            session_id = match.group(1)
+            with gui_app.sessions_lock:
+                csrf = gui_app.sessions.get(session_id)
+            return (session_id, csrf) if csrf else None
+
+        def _same_origin_post(self) -> bool:
+            host = self.headers.get("Host", "")
+            candidate = self.headers.get("Origin") or self.headers.get("Referer")
+            if not candidate:
+                return False
+            try:
+                parsed = urlparse(candidate)
+                return parsed.scheme == "http" and parsed.netloc.lower() == host.lower()
+            except ValueError:
+                return False
+
+        def _reject(self, status: int, message: str) -> None:
+            self._send_json({"error": message}, status)
 
         def _read_json_body(self) -> dict[str, Any]:
             length = int(self.headers.get("Content-Length") or "0")
             if length <= 0:
                 return {}
+            if length > 1_048_576:
+                raise ValueError("Request body exceeds the 1 MiB limit.")
             raw = self.rfile.read(length)
-            return json.loads(raw.decode("utf-8"))
+            payload = json.loads(raw.decode("utf-8"))
+            if not isinstance(payload, dict):
+                raise ValueError("JSON body must be an object.")
+            return payload
 
         def do_GET(self) -> None:
+            if not self._valid_host():
+                self._reject(HTTPStatus.BAD_REQUEST, "Invalid Host header.")
+                return
             parsed = urlparse(self.path)
             path = parsed.path
+            if path != "/" and not self._valid_remote_token():
+                self._reject(HTTPStatus.UNAUTHORIZED, "Remote access token required.")
+                return
 
             if path == "/":
-                self._send_html(_INDEX_HTML)
+                session = self._session_and_csrf()
+                if session is None:
+                    session_id = secrets.token_urlsafe(24)
+                    csrf = secrets.token_urlsafe(32)
+                    with gui_app.sessions_lock:
+                        gui_app.sessions[session_id] = csrf
+                        if len(gui_app.sessions) > 1000:
+                            gui_app.sessions.pop(next(iter(gui_app.sessions)))
+                    session = (session_id, csrf)
+                session_id, csrf = session
+                html = _INDEX_HTML.replace(
+                    "<!-- CSRF_META -->",
+                    f'<meta name="csrf-token" content="{csrf}">',
+                )
+                self._send_html(html, session_id)
                 return
 
             if path == "/api/status":
@@ -464,12 +576,26 @@ def _make_handler(gui_app: ParserGUIApp):
             self._send_json({"error": "Not found."}, HTTPStatus.NOT_FOUND)
 
         def do_POST(self) -> None:
+            if not self._valid_host():
+                self._reject(HTTPStatus.BAD_REQUEST, "Invalid Host header.")
+                return
+            if not self._valid_remote_token():
+                self._reject(HTTPStatus.UNAUTHORIZED, "Remote access token required.")
+                return
+            if not self._same_origin_post():
+                self._reject(HTTPStatus.FORBIDDEN, "Cross-origin request blocked.")
+                return
+            session = self._session_and_csrf()
+            supplied_csrf = self.headers.get("X-CSRF-Token", "")
+            if session is None or not hmac.compare_digest(supplied_csrf, session[1]):
+                self._reject(HTTPStatus.FORBIDDEN, "CSRF token missing or invalid.")
+                return
             parsed = urlparse(self.path)
             path = parsed.path
 
             try:
                 body = self._read_json_body()
-            except (json.JSONDecodeError, UnicodeDecodeError):
+            except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
                 self._send_json({"error": "Invalid JSON body."}, HTTPStatus.BAD_REQUEST)
                 return
 
@@ -510,6 +636,12 @@ def _make_handler(gui_app: ParserGUIApp):
                 self._send_json(updated)
                 return
 
+            truncation_match = _DRAFT_TRUNCATION_RE.match(path)
+            if truncation_match:
+                payload, code = gui_app.acknowledge_truncation(int(truncation_match.group(1)))
+                self._send_json(payload, code)
+                return
+
             export_match = _DRAFT_EXPORT_RE.match(path)
             if export_match:
                 draft_id = int(export_match.group(1))
@@ -529,9 +661,24 @@ def create_server(
     config_path: Path | None = None,
     export_dir: Path | None = None,
     env_path: Path | None = None,
+    allow_remote: bool = False,
+    access_token: str | None = None,
 ) -> ThreadingHTTPServer:
     """Create the ThreadingHTTPServer without starting its loop."""
+    try:
+        is_loopback = ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        is_loopback = host.lower() == "localhost"
+    configured_token: str | None = None
+    if host in {"0.0.0.0", "::"}:
+        raise ValueError("Bind to a specific interface; wildcard Host validation is not supported.")
+    if not is_loopback:
+        load_env(env_path)
+        configured_token = access_token or os.environ.get("SARKARI_GUI_ACCESS_TOKEN", "").strip()
+        if not allow_remote or not configured_token:
+            raise ValueError("Non-loopback bind requires --allow-remote and SARKARI_GUI_ACCESS_TOKEN.")
     gui_app = ParserGUIApp(config_path=config_path, export_dir=export_dir, env_path=env_path)
+    gui_app.remote_access_token = configured_token
     return ThreadingHTTPServer((host, port), _make_handler(gui_app))
 
 
@@ -541,9 +688,16 @@ def serve_gui(
     open_browser: bool = True,
     config_path: Path | None = None,
     export_dir: Path | None = None,
+    allow_remote: bool = False,
 ) -> None:
     """Start the local web GUI server and optionally open it in the browser."""
-    server = create_server(host=host, port=port, config_path=config_path, export_dir=export_dir)
+    server = create_server(
+        host=host,
+        port=port,
+        config_path=config_path,
+        export_dir=export_dir,
+        allow_remote=allow_remote,
+    )
     actual_port = server.server_address[1]
     url = f"http://{host}:{actual_port}"
     print(f"Sarkari Saaf Parser GUI running at {url}")
@@ -563,6 +717,7 @@ _INDEX_HTML = r"""<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- CSRF_META -->
   <title>Sarkari Saaf — Parser Console</title>
   <style>
     :root {
@@ -1103,11 +1258,24 @@ _INDEX_HTML = r"""<!DOCTYPE html>
       state.toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
     }
 
-    async function apiFetch(url, options = {}) {
-      const res = await fetch(url, {
-        headers: { "Content-Type": "application/json" },
-        ...options,
-      });
+    let remoteAccessToken = sessionStorage.getItem("sarkari-parser-access-token") || "";
+
+    async function apiFetch(url, options = {}, prompted = false) {
+      const headers = {
+        "Content-Type": "application/json",
+        "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')?.content || "",
+        ...(options.headers || {}),
+      };
+      if (remoteAccessToken) headers.Authorization = `Bearer ${remoteAccessToken}`;
+      const res = await fetch(url, { ...options, headers });
+      if (res.status === 401 && !remoteAccessToken && !prompted) {
+        const value = window.prompt("Enter the configured parser GUI access token:");
+        if (value) {
+          remoteAccessToken = value;
+          sessionStorage.setItem("sarkari-parser-access-token", value);
+          return apiFetch(url, options, true);
+        }
+      }
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(data.error || `Request failed (${res.status})`);
@@ -1260,6 +1428,12 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         const d = await apiFetch(`/api/drafts/${id}`);
         const srcHref = safeUrl(d.source_url);
         const applyHref = safeUrl(d.apply_url);
+        const truncationNotice = d.truncation_pages?.length
+          ? `<div class="warning"><strong>Unprocessed PDF pages:</strong> ${escapeHtml(d.truncation_pages.join(", "))}. Publishing stays blocked until you review and acknowledge them.</div>`
+          : "";
+        const truncationAck = d.truncation_pages?.length && !d.truncation_acknowledged
+          ? `<button type="button" class="warning small" id="ackTruncationBtn">I reviewed these omitted pages</button>`
+          : "";
 
         const postsHtml =
           d.posts && d.posts.length
@@ -1298,11 +1472,15 @@ _INDEX_HTML = r"""<!DOCTYPE html>
             <dt>Apply URL</dt><dd>${applyHref ? `<a href="${escapeHtml(applyHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(applyHref)}</a>` : escapeHtml(d.apply_url || "—")}</dd>
           </dl>
 
+          ${truncationNotice}
+          ${d.warnings?.length ? `<ul class="warning-list">${d.warnings.map((warning) => `<li>${escapeHtml(warning)}</li>`).join("")}</ul>` : ""}
+
           <div class="actions">
             <button type="button" class="success small" id="approveBtn">Approve</button>
             <button type="button" class="danger small" id="rejectBtn">Reject</button>
             <button type="button" class="small" id="pendingBtn">Set Pending</button>
             <button type="button" class="primary small" id="exportBtn">Export YAML</button>
+            ${truncationAck}
             <label class="checkbox-field" style="height:30px; font-size:12px;">
               <input type="checkbox" id="forceExportCheck" />
               Force
@@ -1332,6 +1510,9 @@ _INDEX_HTML = r"""<!DOCTYPE html>
         $("rejectBtn").addEventListener("click", () => updateDraftStatus(d.id, "rejected"));
         $("pendingBtn").addEventListener("click", () => updateDraftStatus(d.id, "pending"));
         $("exportBtn").addEventListener("click", () => exportDraft(d.id));
+        if ($("ackTruncationBtn")) {
+          $("ackTruncationBtn").addEventListener("click", () => acknowledgeTruncation(d.id));
+        }
         $("copyYamlBtn").addEventListener("click", async () => {
           await navigator.clipboard.writeText(d.yaml_preview);
           showToast("YAML copied to clipboard");
@@ -1357,12 +1538,27 @@ _INDEX_HTML = r"""<!DOCTYPE html>
     async function exportDraft(id) {
       const force = $("forceExportCheck")?.checked || false;
       try {
+        if (force) showToast("WARNING: force skips approval state only; all publish checks still run.", true);
         const res = await apiFetch(`/api/drafts/${id}/export`, {
           method: "POST",
           body: JSON.stringify({ force }),
         });
         showToast(`Exported to ${res.out_path}`);
         await Promise.all([loadStatus(), loadDrafts(), selectDraft(id)]);
+      } catch (err) {
+        showToast(err.message, true);
+      }
+    }
+
+    async function acknowledgeTruncation(id) {
+      if (!window.confirm("Confirm that you inspected the listed pages omitted from model processing.")) return;
+      try {
+        await apiFetch(`/api/drafts/${id}/ack-truncation`, {
+          method: "POST",
+          body: JSON.stringify({ acknowledged: true }),
+        });
+        showToast("Omitted-page review acknowledged");
+        await selectDraft(id);
       } catch (err) {
         showToast(err.message, true);
       }

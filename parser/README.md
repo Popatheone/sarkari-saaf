@@ -52,9 +52,25 @@ uv run parse show 1
 uv run parse approve 1
 uv run parse reject 2
 
-# Export an approved draft to src/content/jobs/
+# Publish an approved draft through website validation and link checks
 uv run parse export 1 --out ../src/content/jobs
+
+# Explicitly acknowledge pages omitted by the model's chunk/page limits
+uv run parse ack-truncation 1
 ```
+
+Publishing is allowed only to `src/content/jobs/`. The CLI and GUI use the same
+gate: exact-host allowlist validation, schema/date checks, a live link check,
+and an append-only local audit record. `--force` bypasses only the approved
+status check and prints a warning. It never bypasses validation or truncation
+acknowledgement. The legacy bulk `promote-drafts` command has been removed.
+
+For cloud extraction, only PDFs inside `parser/data/pdfs/` with HTTPS allowlisted
+source metadata are eligible. Files from `parser/inbox/` or an arbitrary local
+folder are not sent to a provider. Set `SARKARI_GUI_ACCESS_TOKEN` in
+`parser/.env` before using `parse gui --allow-remote`; remote access is opt-in,
+requires a non-wildcard bind address, and requires the token. Keep the GUI on
+loopback unless remote access is an intentional, protected setup.
 
 ## Token Optimizations
 

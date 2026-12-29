@@ -1,7 +1,31 @@
 import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isAllowedUrl } from '../src/lib/domains.ts';
 
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const vectors = JSON.parse(fs.readFileSync(path.join(root, 'shared/domain-test-vectors.json'), 'utf8')) as Array<{
+  name: string;
+  url: string;
+  expectedAllowed: boolean;
+  strictAllowed: boolean;
+  sampleAllowed: boolean;
+}>;
+
 describe('isAllowedUrl', () => {
+  it('matches the shared Node/Python domain vectors', () => {
+    for (const vector of vectors) {
+      expect(isAllowedUrl(vector.url).allowed, vector.name).toBe(vector.expectedAllowed);
+      expect(isAllowedUrl(vector.url, { strictHosts: true }).allowed, `${vector.name} (strict)`).toBe(
+        vector.strictAllowed,
+      );
+      expect(isAllowedUrl(vector.url, { sampleMode: true }).allowed, `${vector.name} (sample)`).toBe(
+        vector.sampleAllowed,
+      );
+    }
+  });
+
   it('allows .gov.in, .nic.in, subdomains, and explicit domains', () => {
     expect(isAllowedUrl('https://ssc.gov.in/portal').allowed).toBe(true);
     expect(isAllowedUrl('https://joinindianarmy.nic.in/').allowed).toBe(true);

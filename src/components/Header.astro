@@ -181,7 +181,7 @@ const textSizeLabel = locale === 'hi' ? 'फ़ॉन्ट आकार' : 'Tex
 
   let initialScale = 'md';
   try {
-    const saved = window.localStorage.getItem('sarkari-saaf:font-scale');
+    const saved = window.sessionStorage.getItem('sarkari-saaf:font-scale');
     if (saved === 'sm' || saved === 'md' || saved === 'lg') initialScale = saved;
   } catch {
     // Ignore storage errors
@@ -194,7 +194,7 @@ const textSizeLabel = locale === 'hi' ? 'फ़ॉन्ट आकार' : 'Tex
       root.setAttribute('data-font-scale', scale);
       updatePressed(scale);
       try {
-        window.localStorage.setItem('sarkari-saaf:font-scale', scale);
+        window.sessionStorage.setItem('sarkari-saaf:font-scale', scale);
       } catch {
         // Ignore storage errors
       }
@@ -206,7 +206,7 @@ const textSizeLabel = locale === 'hi' ? 'फ़ॉन्ट आकार' : 'Tex
       const lang = link.dataset.setLang;
       if (!lang) return;
       try {
-        window.localStorage.setItem('sarkari-saaf:lang', lang);
+        window.sessionStorage.setItem('sarkari-saaf:lang', lang);
       } catch {
         // Ignore storage errors
       }

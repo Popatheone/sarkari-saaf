@@ -9,6 +9,7 @@ export interface QuickActionLink {
   url: string;
   hostname: string;
   lastVerified?: string;
+  verificationStatus?: 'verified' | 'unverified';
   verifiedDaysAgo: number | null;
   isStale: boolean;
   note?: string;
@@ -209,7 +210,7 @@ export function getQuickActionLinks(
   }
 
   return chosen.slice(0, 3).map((link) => {
-    const verifiedDaysAgo = link.lastVerified
+    const verifiedDaysAgo = link.verificationStatus !== 'unverified' && link.lastVerified
       ? daysSinceIso(link.lastVerified, todayIst)
       : null;
     return {
@@ -218,6 +219,7 @@ export function getQuickActionLinks(
       url: link.url,
       hostname: extractHostname(link.url),
       lastVerified: link.lastVerified,
+      verificationStatus: link.verificationStatus,
       verifiedDaysAgo,
       isStale: verifiedDaysAgo !== null && verifiedDaysAgo > 14,
       note: link.note,

@@ -14,14 +14,16 @@ from rich.table import Table
 from parser.config import REPO_ROOT, load_config, resolve_path
 from parser.draft import (
     DraftStatus,
+    acknowledge_truncation,
     draft_to_job_yaml,
-    export_draft_yaml,
     get_draft,
     init_db,
     list_drafts,
     set_draft_status,
+    truncation_review,
 )
 from parser.pipeline import run_pipeline
+from parser.publish import publish_draft_yaml
 
 app = typer.Typer(help="Lean recruitment notification parser")
 console = Console()
@@ -147,7 +149,7 @@ def reject(
 @app.command()
 def export(
     draft_id: int,
-    out: Annotated[Path, typer.Option(help="Output directory")] = REPO_ROOT
+    out: Annotated[Path, typer.Option(help="Output directory (must resolve to src/content/jobs/)")] = REPO_ROOT
     / "src"
     / "content"
     / "jobs",
@@ -167,15 +169,45 @@ def export(
                 "Approve it first or pass --force.[/yellow]"
             )
             raise typer.Exit(code=1)
-        out_path = export_draft_yaml(draft, out)
+        if force:
+            console.print("[bold yellow]WARNING: --force bypasses only the approval-state check.[/bold yellow]")
+        try:
+            out_path = publish_draft_yaml(draft, out, force=force)
+        except (ValueError, RuntimeError, OSError) as exc:
+            console.print(f"[red]{exc}[/red]")
+            raise typer.Exit(code=1) from exc
         set_draft_status(session, draft_id, DraftStatus.PUBLISHED)
     console.print(f"[green]Exported draft {draft_id} -> {out_path}[/green]")
+
+
+@app.command("ack-truncation")
+def ack_truncation(
+    draft_id: int,
+    config: Annotated[Path | None, typer.Option(help="Path to config.yaml")] = None,
+) -> None:
+    """Acknowledge the recorded list of PDF pages omitted from model processing."""
+    Session = _get_session_factory(config)
+    with Session() as session:
+        draft = acknowledge_truncation(session, draft_id)
+        if not draft:
+            console.print(f"[red]Draft {draft_id} not found[/red]")
+            raise typer.Exit(code=1)
+        pages, acknowledged, _warnings = truncation_review(draft)
+    if not pages:
+        console.print(f"[yellow]Draft {draft_id} has no recorded omitted pages.[/yellow]")
+    elif acknowledged:
+        console.print(
+            f"[yellow]Acknowledged omitted pages for draft {draft_id}: "
+            + ", ".join(str(page) for page in pages)
+            + "[/yellow]"
+        )
 
 
 @app.command()
 def gui(
     host: Annotated[str, typer.Option(help="Host interface to bind")] = "127.0.0.1",
     port: Annotated[int, typer.Option(help="Port to listen on")] = 8765,
+    allow_remote: Annotated[bool, typer.Option("--allow-remote", help="Allow remote bind only with SARKARI_GUI_ACCESS_TOKEN")] = False,
     no_browser: Annotated[
         bool, typer.Option("--no-browser", help="Do not automatically open the browser")
     ] = False,
@@ -184,4 +216,10 @@ def gui(
     """Launch the local web GUI for running the parser and reviewing drafts."""
     from parser.gui import serve_gui
 
-    serve_gui(host=host, port=port, open_browser=not no_browser, config_path=config)
+    serve_gui(
+        host=host,
+        port=port,
+        open_browser=not no_browser,
+        config_path=config,
+        allow_remote=allow_remote,
+    )

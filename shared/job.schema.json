@@ -230,6 +230,13 @@
               }
             ]
           },
+          "verificationStatus": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "unverified"
+            ]
+          },
           "note": {
             "type": "string",
             "minLength": 1

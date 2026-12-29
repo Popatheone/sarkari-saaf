@@ -20,3 +20,6 @@ export const BLOCKED_PLACEHOLDER_DOMAINS: readonly string[] = [
   'example.net',
   'localhost',
 ];
+
+export const ALLOWED_EXACT_HOSTS: readonly string[] = domains.hosts ?? [];
+export const STRICT_EXACT_HOSTS = domains.strictHosts ?? false;

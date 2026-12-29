@@ -13,11 +13,9 @@ links:
 - label: Official Notification (PDF)
   stage: notification
   url: https://hppsc.hp.gov.in/CommonControls/CMSFileView?qs=oeMK915q2HkdpWSZ%2B0aaIFmLDoF0cTjGvKykbXugJ5FH4sUacllacUMDmcNJ4N4NVCrSu2GpTy9U9M%2BcuVHmuMw3tvgTMiYbetnxcx0Gz%2F0%3D
-  lastVerified: '2026-12-24'
+  verificationStatus: unverified
 advertisementNumber: 36/6-2026
 vacancyBreakdown:
 - post: Assistant Professor (College Cadre) Physics
   count: 10
-- post: ASSISTANT PROFESSOR (PHYSICS)
-  count: 10
-vacancies: 20
+vacancies: 10

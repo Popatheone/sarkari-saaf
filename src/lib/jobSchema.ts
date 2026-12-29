@@ -79,6 +79,7 @@ export const jobLinkSchema = z.object({
   stage: linkStageSchema,
   url: z.string().url(),
   lastVerified: isoDateSchema.optional(),
+  verificationStatus: z.enum(['verified', 'unverified']).optional(),
   note: z.string().min(1).optional(),
 });
 

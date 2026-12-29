@@ -16,6 +16,7 @@ import Checklist from '../components/Checklist.astro';
 import { getTranslations, localePath, type Locale } from '../i18n';
 import { formatIndianDate, getTodayIST } from '../lib/dates';
 import { getRelatedCycleJobs, type JobEntry } from '../lib/jobs';
+import { isReviewStale, getFreshnessThreshold } from '../lib/freshness';
 import { buildJobPostingJsonLd } from '../lib/seo';
 import { computeJobStatus, extractHostname, getDeadlineSummary, getQuickActionLinks } from '../lib/status';
 
@@ -35,6 +36,8 @@ const computedStatus = computeJobStatus(data, todayIst);
 const deadline = getDeadlineSummary(data, todayIst);
 const quickActions = getQuickActionLinks(data, todayIst);
 const relatedJobs = getRelatedCycleJobs(job.id, data.relatedCycles, allJobs);
+const staleThreshold = getFreshnessThreshold(import.meta.env.PUBLIC_JOB_STALE_AFTER_DAYS);
+const reviewIsStale = isReviewStale(data.lastReviewed, todayIst, staleThreshold);
 
 const localizedPath = localePath(`/jobs/${job.id}`, locale);
 const pageUrl = Astro.site
@@ -180,6 +183,10 @@ const reportHref = `mailto:?subject=${reportSubject}&body=${reportBody}`;
         />
       </div>
     </header>
+
+    {reviewIsStale && (
+      <p class="freshness-notice" role="status">{jp.outOfDateNotice}</p>
+    )}
 
     {relatedJobs.length > 0 && (
       <div class="banner-wrap" data-pagefind-ignore>

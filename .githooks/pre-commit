@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+
+node scripts/scan-secrets.mjs --staged
+git diff --cached --name-only | while IFS= read -r file; do
+  case "$file" in
+    .env|.env.*|parser/.env|parser/.env.*|data/drafts/*|parser/data/*|parser/drafts/*|parser/inbox/*|*.db|*.sqlite|*.sqlite3|*.pem|*.key)
+      case "$file" in *.env.example|.env.example|parser/.env.example) continue ;; esac
+      echo "Blocked staged private path: $file" >&2
+      exit 1
+      ;;
+  esac
+done

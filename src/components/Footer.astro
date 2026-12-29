@@ -13,6 +13,7 @@ const homeHref = localePath('/', locale);
 const closingHref = localePath('/closing-soon', locale);
 const searchHref = localePath('/search', locale);
 const aboutHref = localePath('/about', locale);
+const privacyHref = localePath('/privacy', locale);
 
 const quickLinksTitle = locale === 'hi' ? 'त्वरित निर्देशिका' : 'Quick Directory';
 const verifyTitle = locale === 'hi' ? 'स्रोत सत्यापन अस्वीकरण' : 'Source Verification Disclaimer';
@@ -37,6 +38,7 @@ const verifyTitle = locale === 'hi' ? 'स्रोत सत्यापन अ
         <li><a href={`${searchHref}?q=admit`}>{locale === 'hi' ? 'प्रवेश पत्र' : 'Admit Cards'}</a></li>
         <li><a href={`${searchHref}?q=result`}>{locale === 'hi' ? 'परिणाम' : 'Results'}</a></li>
         <li><a href={aboutHref}>{t.footer.aboutLink}</a></li>
+        <li><a href={privacyHref}>{locale === 'hi' ? 'गोपनीयता' : 'Privacy'}</a></li>
       </ul>
     </div>
 

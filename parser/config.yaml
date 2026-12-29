@@ -51,6 +51,9 @@ fetch:
   user_agent: "Mozilla/5.0 (compatible; SarkariSaaf/1.0)"
   delay_between_requests: 2.0
   max_pdfs_per_source: 10
+  max_redirects: 5
+  max_listing_bytes: 3000000
+  max_download_bytes: 25000000
 
 cleanup:
   remove_headers_footers: true

@@ -14,7 +14,12 @@ if (actions.length === 0) return;
 const t = getTranslations(locale);
 const jp = t.jobPage;
 
-function formatVerifiedLabel(daysAgo: number | null, lastVerified?: string): string | null {
+function formatVerifiedLabel(
+  daysAgo: number | null,
+  lastVerified?: string,
+  verificationStatus?: 'verified' | 'unverified',
+): string | null {
+  if (verificationStatus === 'unverified') return jp.linkCouldNotBeChecked;
   if (daysAgo === null || !lastVerified) return null;
   if (daysAgo === 0) return jp.verifiedToday;
   if (daysAgo === 1) return jp.verifiedOneDayAgo;
@@ -31,7 +36,11 @@ function formatVerifiedLabel(daysAgo: number | null, lastVerified?: string): str
 
   <div class="qa-grid">
     {actions.map((action, idx) => {
-      const verifiedLabel = formatVerifiedLabel(action.verifiedDaysAgo, action.lastVerified);
+      const verifiedLabel = formatVerifiedLabel(
+        action.verifiedDaysAgo,
+        action.lastVerified,
+        action.verificationStatus,
+      );
       return (
       <a
         href={action.url}

@@ -56,6 +56,8 @@ export const hi: TranslationDict = {
     verifiedOneDayAgo: '1 दिन पहले सत्यापित',
     verifiedDaysAgo: '{days} दिन पहले सत्यापित',
     staleWarning: 'खोलने से पहले जांचें: 14 से अधिक दिन पहले सत्यापित',
+    linkCouldNotBeChecked: 'जांच नहीं हो सकी; आधिकारिक वेबसाइट पर पुष्टि करें',
+    outOfDateNotice: 'यह पृष्ठ पुराना हो सकता है। आधिकारिक वेबसाइट पर विवरण की पुष्टि करें।',
     keyFactsTitle: 'मुख्य जानकारी',
     datesTitle: 'महत्वपूर्ण तिथियां',
     todayMarker: 'आज (IST)',
@@ -182,6 +184,9 @@ export const hi: TranslationDict = {
     noMatchingJobs: 'चयनित फ़िल्टर से कोई भर्ती मेल नहीं खाती।',
     emptyProductionNotice:
       'इस श्रेणी में अभी कोई आधिकारिक अधिसूचना प्रकाशित नहीं है।',
+    noOpenApplications: 'अभी कोई खुला आवेदन सूचीबद्ध नहीं है।',
+    dataLastReviewed: 'जानकारी की अंतिम समीक्षा:',
+    reviewDateUnavailable: 'समीक्षा तिथि उपलब्ध नहीं; आधिकारिक साइट पर पुष्टि करें।',
     departmentEmpty: 'इस विभाग में अभी कोई सक्रिय भर्ती सूचीबद्ध नहीं है।',
     closingSoonEmpty: 'अगले 7 दिनों में कोई सक्रिय भर्ती बंद नहीं हो रही है।',
     allDepartmentsLink: 'सभी भर्तियों पर वापस जाएं',
@@ -217,6 +222,19 @@ export const hi: TranslationDict = {
       domainsTitle: 'आधिकारिक डोमेन नियम',
       domainsBody:
         'यदि कोई लिंक सत्यापित सरकारी डोमेन सूची (.gov.in, .nic.in और अनुमोदित भर्ती पोर्टल) से बाहर जाता है तो बिल्ड स्वचालित रूप से रुक जाता है।',
+    },
+    privacy: {
+      title: 'गोपनीयता',
+      description: 'सरकारी साफ़ वेबसाइट क्या सहेजती है और क्या जानकारी एकत्र करती है।',
+      heading: 'सरकारी साफ़ पर गोपनीयता',
+      body: [
+        'इस वेबसाइट पर खाते, आवेदन फ़ॉर्म या सर्वर-साइड डेटाबेस नहीं हैं। यह व्यक्तिगत जानकारी नहीं मांगती।',
+        'चेकलिस्ट के चुने गए आइटम आपके डिवाइस के localStorage में सहेजे जाते हैं। फ़ॉन्ट आकार और भाषा की पसंद वर्तमान ब्राउज़र सत्र के लिए sessionStorage में रहती है।',
+        'फ़ॉन्ट Google Fonts (fonts.googleapis.com और fonts.gstatic.com) से लोड होते हैं, इसलिए फ़ॉन्ट फ़ाइलें लाने के लिए आपका ब्राउज़र Google सर्वर से सामान्य अनुरोध करता है।',
+        'वेबसाइट अपनी सुविधाओं के लिए कुकी सेट नहीं करती।',
+      ],
+      analyticsEnabled: 'Cloudflare Web Analytics चालू है। समेकित साइट विश्लेषण देने के लिए Cloudflare अनुरोध डेटा संसाधित कर सकता है।',
+      analyticsDisabled: 'इस बिल्ड में Cloudflare Web Analytics चालू नहीं है।',
     },
     notFound: {
       title: 'पृष्ठ नहीं मिला',

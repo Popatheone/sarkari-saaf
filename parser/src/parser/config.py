@@ -67,7 +67,7 @@ def load_sources(sources_path: str | Path | None = None) -> list[dict[str, Any]]
     return [s for s in sources if isinstance(s, dict) and s.get("url")]
 
 
-def load_allowed_domains(allowed_path: str | Path | None = None) -> dict[str, list[str]]:
+def load_allowed_domains(allowed_path: str | Path | None = None) -> dict[str, Any]:
     """Load allowed official domain rules from shared/allowed-domains.json."""
     target = (
         resolve_path(allowed_path)
@@ -75,36 +75,61 @@ def load_allowed_domains(allowed_path: str | Path | None = None) -> dict[str, li
         else (REPO_ROOT / "shared" / "allowed-domains.json")
     )
     if not target.exists():
-        return {"suffixes": [], "explicit": [], "sampleOnly": []}
+        return {"suffixes": [], "explicit": [], "sampleOnly": [], "hosts": [], "strictHosts": False}
     with target.open("r", encoding="utf-8") as f:
         data = json.load(f)
     return {
         "suffixes": [s.lower() for s in data.get("suffixes", [])],
         "explicit": [d.lower() for d in data.get("explicit", [])],
         "sampleOnly": [d.lower() for d in data.get("sampleOnly", [])],
+        "hosts": [d.lower().strip(".") for d in data.get("hosts", [])],
+        "strictHosts": bool(data.get("strictHosts", False)),
     }
 
 
-def is_allowed_url(url: str, allowed_domains: dict[str, list[str]]) -> bool:
-    """Return True if URL uses http(s) and its hostname matches allowed official domains."""
+def is_allowed_url(
+    url: str,
+    allowed_domains: dict[str, Any],
+    *,
+    sample_mode: bool = False,
+    strict_hosts: bool | None = None,
+) -> bool:
+    """Return True only for an HTTPS URL matching the shared production allowlist."""
     parsed = urlparse(url)
-    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+    if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password:
+        return False
+    try:
+        if parsed.port not in {None, 443}:
+            return False
+    except ValueError:
         return False
     host = parsed.hostname.lower().strip(".")
-    if host.startswith("www."):
-        host_no_www = host[4:]
-    else:
-        host_no_www = host
+    if any(ord(char) > 127 for char in host) or any(label.startswith("xn--") for label in host.split(".")):
+        return False
+
+    def matches(hostname: str, domain: str) -> bool:
+        normalized = domain.lower().strip(".")
+        return hostname == normalized or hostname.endswith(f".{normalized}")
+
+    sample_domains = allowed_domains.get("sampleOnly", [])
+    is_sample = any(matches(host, domain) for domain in sample_domains)
+    if is_sample:
+        return sample_mode
+
+    exact_only = allowed_domains.get("strictHosts", False) if strict_hosts is None else strict_hosts
+    if exact_only:
+        return host in {d.lower().strip(".") for d in allowed_domains.get("hosts", [])}
 
     explicit = set(allowed_domains.get("explicit", []))
-    if host in explicit or host_no_www in explicit:
+    if any(matches(host, domain) for domain in explicit):
         return True
 
     for suffix in allowed_domains.get("suffixes", []):
         norm = suffix.lower()
         if not norm.startswith("."):
             norm = f".{norm}"
-        if host.endswith(norm):
+        normalized = norm.lstrip(".").lower()
+        if matches(host, normalized):
             return True
 
     return False
