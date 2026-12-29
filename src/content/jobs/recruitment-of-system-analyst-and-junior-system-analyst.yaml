@@ -1,0 +1,38 @@
+id: recruitment-of-system-analyst-and-junior-system-analyst
+title: Recruitment of System Analyst and Junior System Analyst
+organization: Himachal Pradesh State Cooperative Bank Ltd.
+status: auto
+importantDates:
+- label: Application Start
+  type: application-start
+  date: '2025-05-22'
+- label: Application Last Date
+  type: application-end
+  date: '2025-06-11'
+links:
+- label: Official Notification (PDF)
+  stage: notification
+  url: https://hpscb.bank.in/upload/career/doc/6YbXimepFTCWA7u0iPvkDlvJvCeRSZoT7vscQODM.pdf
+  lastVerified: '2026-12-24'
+vacancyBreakdown:
+- post: System Analyst (Server Administrator)
+  count: 1
+- post: System Analyst (Application Administrator)
+  count: 1
+- post: System Analyst (Database Administrator)
+  count: 1
+- post: System Analyst (Firewall Administrator)
+  count: 1
+- post: System Analyst (Network Administrator)
+  count: 1
+- post: Junior System Analyst (Server Administrator)
+  count: 2
+- post: Junior System Analyst (Application Administrator)
+  count: 2
+- post: Junior System Analyst (Database Administrator)
+  count: 2
+- post: Junior System Analyst (Firewall Administrator)
+  count: 2
+- post: Junior System Analyst (Network Administrator)
+  count: 2
+vacancies: 15

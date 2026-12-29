@@ -40,14 +40,6 @@
     padding: 4pt 6pt !important;
   }
 
-  .sample-banner {
-    background: #ffffff !important;
-    color: #000000 !important;
-    border: 1.5px dashed #000000 !important;
-    padding: 4pt 6pt !important;
-    margin-bottom: 8pt;
-  }
-
   .container {
     max-width: 100% !important;
     padding: 0 !important;

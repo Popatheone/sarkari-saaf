@@ -11,7 +11,7 @@ const t = getTranslations(locale);
 const about = t.pages.about;
 ---
 
-<BaseLayout title={about.title} description={about.description} locale={locale}>
+<BaseLayout title={about.title} description={about.description} locale={locale} pagefindIgnore={true}>
   <div class="container about-page">
     <section class="card about-card">
       <h1>{about.heading}</h1>

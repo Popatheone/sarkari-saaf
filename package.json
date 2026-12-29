@@ -7,14 +7,21 @@
     "dev": "astro dev",
     "validate": "node scripts/export-schema.ts && node scripts/validate.ts",
     "prebuild": "npm run validate",
-    "build": "astro build && pagefind --site dist",
+    "build": "astro build && node scripts/build-search.mjs",
+    "postbuild": "node scripts/generate-headers.mjs && node scripts/check-dist.mjs",
     "preview": "astro preview",
     "astro": "astro",
     "test": "vitest run",
     "new-job": "node scripts/new-job.ts",
     "check-links": "node scripts/check-links.ts",
+    "audit-domains": "node scripts/audit-domains.mjs",
+    "check-headers": "node scripts/check-headers.mjs",
+    "scan-secrets": "node scripts/scan-secrets.mjs",
+    "setup-hooks": "node scripts/setup-hooks.mjs",
+    "launch-check": "node scripts/launch-check.mjs",
     "export-schema": "node scripts/export-schema.ts",
-    "parse": "cd parser && uv run parse"
+    "parse": "cd parser && uv run parse",
+    "parse:gui": "cd parser && uv run parse gui"
   },
   "dependencies": {
     "astro": "7.4.1"

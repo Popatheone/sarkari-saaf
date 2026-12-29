@@ -4,6 +4,7 @@ import {
   classifyHttpResponse,
   formatMarkdownReport,
   isFatalLinkResult,
+  isLegacyRenegotiationError,
   isTlsChainError,
 } from '../src/lib/linkCheck.ts';
 
@@ -14,7 +15,6 @@ describe('linkCheck classification & reporting', () => {
       finalUrl: 'https://ssc.gov.in/',
       redirected: false,
       httpStatus: 403,
-      allowSampleDomains: false,
     });
     expect(res403.status).toBe('blocked/manual-verify');
     expect(
@@ -37,13 +37,29 @@ describe('linkCheck classification & reporting', () => {
     expect(isTlsChainError(tlsErr)).toBe(true);
   });
 
+  it('marks unsafe legacy renegotiation as unverified without weakening TLS', () => {
+    expect(isLegacyRenegotiationError(new Error('unsafe legacy renegotiation disabled'))).toBe(true);
+    expect(isLegacyRenegotiationError(new Error('certificate has expired'))).toBe(false);
+  });
+
+  it('records same-allowlist redirects as nonfatal and keeps the final URL', () => {
+    const redirected = classifyHttpResponse({
+      originalUrl: 'https://ssc.gov.in/old',
+      finalUrl: 'https://ssc.gov.in/new',
+      redirected: true,
+      httpStatus: 200,
+    });
+    expect(redirected.status).toBe('redirected');
+    expect(redirected.finalUrl).toBe('https://ssc.gov.in/new');
+    expect(redirected.redirectOutsideAllowlist).toBe(false);
+  });
+
   it('flags 404/410 and off-allowlist redirects as fatal', () => {
     const res404 = classifyHttpResponse({
       originalUrl: 'https://ssc.gov.in/old.pdf',
       finalUrl: 'https://ssc.gov.in/old.pdf',
       redirected: false,
       httpStatus: 404,
-      allowSampleDomains: false,
     });
     expect(res404.status).toBe('not-found');
     expect(
@@ -63,10 +79,19 @@ describe('linkCheck classification & reporting', () => {
       finalUrl: 'https://example.com/spam',
       redirected: true,
       httpStatus: 200,
-      allowSampleDomains: false,
     });
     expect(offAllowlist.status).toBe('redirected');
     expect(offAllowlist.redirectOutsideAllowlist).toBe(true);
+
+    const strictRedirect = classifyHttpResponse({
+      originalUrl: 'https://hppsc.hp.gov.in/go',
+      finalUrl: 'https://other.gov.in/notice',
+      redirected: true,
+      httpStatus: 200,
+      strictHosts: true,
+    });
+    expect(strictRedirect.status).toBe('redirected');
+    expect(strictRedirect.redirectOutsideAllowlist).toBe(true);
     expect(
       isFatalLinkResult({
         jobId: 'ssc-2027',
@@ -86,7 +111,6 @@ describe('linkCheck classification & reporting', () => {
     const report = buildLinkCheckReport({
       generatedAtUtc: '2026-11-26T18:35:00.000Z',
       generatedDateIst: '2026-11-27',
-      includeSamples: false,
       results: [
         {
           jobId: 'ssc-2027',

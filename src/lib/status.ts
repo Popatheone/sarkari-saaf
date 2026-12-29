@@ -8,8 +8,9 @@ export interface QuickActionLink {
   stage: LinkStage;
   url: string;
   hostname: string;
-  lastVerified: string;
-  verifiedDaysAgo: number;
+  lastVerified?: string;
+  verificationStatus?: 'verified' | 'unverified';
+  verifiedDaysAgo: number | null;
   isStale: boolean;
   note?: string;
 }
@@ -78,6 +79,13 @@ export function computeJobStatus(
       return 'closing-soon';
     }
     return 'open';
+  }
+
+  const notificationDate = getEventStartDate(
+    job.importantDates.find((d) => d.type === 'notification'),
+  );
+  if (notificationDate && daysSinceIso(notificationDate, todayIst) > 45) {
+    return 'closed';
   }
 
   if (appStart && todayIst >= appStart) {
@@ -202,15 +210,18 @@ export function getQuickActionLinks(
   }
 
   return chosen.slice(0, 3).map((link) => {
-    const verifiedDaysAgo = daysSinceIso(link.lastVerified, todayIst);
+    const verifiedDaysAgo = link.verificationStatus !== 'unverified' && link.lastVerified
+      ? daysSinceIso(link.lastVerified, todayIst)
+      : null;
     return {
       label: link.label,
       stage: link.stage,
       url: link.url,
       hostname: extractHostname(link.url),
       lastVerified: link.lastVerified,
+      verificationStatus: link.verificationStatus,
       verifiedDaysAgo,
-      isStale: verifiedDaysAgo > 14,
+      isStale: verifiedDaysAgo !== null && verifiedDaysAgo > 14,
       note: link.note,
     };
   });

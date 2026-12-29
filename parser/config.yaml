@@ -1,9 +1,71 @@
-ollama_host: http://localhost:11434
-text_model: qwen3.5:4b
-vision_model: qwen3.5:4b
-think: false
-num_predict: 4096
-num_ctx: 16384
-temperature: 0
-request_timeout_s: 300
-max_pages_per_call: 3
+# parser/config.yaml
+# Single source of truth for the Sarkari Saaf extraction pipeline.
+# Environment variables in parser/.env override API keys and GEMINI_MODEL.
+
+use_nemotron: false
+
+gemini:
+  api_key_env: "GEMINI_API_KEY"
+  model: "gemini-3.5-flash-lite"
+  fallback_models:
+    - "gemini-3.8-flash"
+    - "gemini-2.5-flash"
+    - "gemma-4-26b-a4b-it"
+  temperature: 0
+  max_output_tokens: 1024
+  request_delay_seconds: 1.0
+  max_retries: 2
+  retry_backoff_seconds: 2.0
+
+nemotron:
+  api_key_env: "NVIDIA_API_KEY"
+  model: "nvidia/nemotron-3.5-decision-8b"
+  base_url: "https://integrate.api.nvidia.com/v1"
+
+extraction:
+  target_fields:
+    - exam_name
+    - organization
+    - start_date
+    - last_date
+    - posts
+    - apply_url
+    - advertisement_number
+  max_chunk_chars: 8000
+  overlap_chars: 500
+  min_chunk_chars: 500
+  max_chunks_per_pdf: 3
+  stop_if_non_recruitment: true
+
+ocr:
+  enabled: true
+  languages: ["eng", "hin"]
+  dpi: 200
+  max_image_dimension: 1600
+  min_text_chars: 100
+  max_pages: 25
+  max_ocr_pages: 10
+
+fetch:
+  timeout_seconds: 30
+  user_agent: "Mozilla/5.0 (compatible; SarkariSaaf/1.0)"
+  delay_between_requests: 2.0
+  max_pdfs_per_source: 10
+  max_redirects: 5
+  max_listing_bytes: 3000000
+  max_download_bytes: 25000000
+
+cleanup:
+  remove_headers_footers: true
+  remove_page_numbers: true
+  collapse_whitespace: true
+  keep_only_eng_hin: true
+  min_line_length: 3
+
+paths:
+  sources_file: "sources.yaml"
+  allowed_domains_file: "../shared/allowed-domains.json"
+  pdfs_dir: "data/pdfs"
+  inbox_dir: "inbox"
+  cache_dir: "data/cache"
+  db_path: "data/drafts.db"

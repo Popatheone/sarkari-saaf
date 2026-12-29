@@ -8,11 +8,11 @@
 
 ## Hard Constraints
 - Never invent real-looking government URLs, dates, fees, or vacancy numbers. All seed content must use `sample: true` and `example.gov.in`.
-- Never add dependencies outside `PROMPT.md` without asking first.
+- Never add dependencies outside `docs/prompts/PROMPT.md` without asking first.
 - All dates must be computed in `Asia/Kolkata` timezone and formatted in Indian style (e.g., `15 Mar 2027`).
 - Never use national emblems, Ashoka Chakra, ministry logos, or tricolor branding. Keep the unofficial disclaimer persistent.
 
 ## Phase Discipline
-- Follow the 5 phases in `PROMPT.md` strictly in order.
+- Follow the 5 phases in `docs/prompts/PROMPT.md` strictly in order.
 - Do not create files for future phases while working on the current phase.
 - Stop at the end of every phase and wait for explicit approval before starting the next.

@@ -6,7 +6,7 @@ const t = getTranslations('en');
 const nf = t.pages.notFound;
 ---
 
-<BaseLayout title={nf.title} description={nf.body} locale="en" noindex={true}>
+<BaseLayout title={nf.title} description={nf.body} locale="en" noindex={true} pagefindIgnore={true}>
   <section class="container not-found-wrap">
     <div class="card not-found-card">
       <h1>{nf.heading}</h1>

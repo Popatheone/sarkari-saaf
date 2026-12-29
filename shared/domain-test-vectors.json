@@ -1,0 +1,122 @@
+[
+  {
+    "name": "listed explicit host",
+    "url": "https://ssc.gov.in/x",
+    "expectedAllowed": true,
+    "strictAllowed": false,
+    "sampleAllowed": true,
+    "reason": "The host is an explicit allowlist entry; it is not yet in the current-content exact hosts list."
+  },
+  {
+    "name": "http is blocked",
+    "url": "http://ssc.gov.in/x",
+    "expectedAllowed": false,
+    "strictAllowed": false,
+    "sampleAllowed": false,
+    "reason": "Only HTTPS is accepted."
+  },
+  {
+    "name": "sample-only host in production",
+    "url": "https://example.gov.in/x",
+    "expectedAllowed": false,
+    "strictAllowed": false,
+    "sampleAllowed": true,
+    "reason": "Placeholder domains are blocked unless explicit sample mode is enabled."
+  },
+  {
+    "name": "official URL in query on unrelated host",
+    "url": "https://evil.com/?u=https://ssc.gov.in",
+    "expectedAllowed": false,
+    "strictAllowed": false,
+    "sampleAllowed": false,
+    "reason": "Only the parsed hostname is considered."
+  },
+  {
+    "name": "official host prefix with evil suffix",
+    "url": "https://ssc.gov.in.evil.com/x",
+    "expectedAllowed": false,
+    "strictAllowed": false,
+    "sampleAllowed": false,
+    "reason": "The hostname does not end at an allowed domain boundary."
+  },
+  {
+    "name": "unlisted subdomain under broad gov suffix",
+    "url": "https://evilssc.gov.in/x",
+    "expectedAllowed": true,
+    "strictAllowed": false,
+    "sampleAllowed": true,
+    "reason": "Broad suffix mode accepts any subdomain of .gov.in; strict exact-host mode rejects it."
+  },
+  {
+    "name": "userinfo hostname confusion",
+    "url": "https://ssc.gov.in@evil.com/x",
+    "expectedAllowed": false,
+    "strictAllowed": false,
+    "sampleAllowed": false,
+    "reason": "URLs containing username or password components are rejected."
+  },
+  {
+    "name": "punycode lookalike",
+    "url": "https://xn--ssc-gov-in-9za.example/x",
+    "expectedAllowed": false,
+    "strictAllowed": false,
+    "sampleAllowed": false,
+    "reason": "Punycode hostnames are rejected."
+  },
+  {
+    "name": "uppercase host normalized",
+    "url": "https://SSC.GOV.IN/x",
+    "expectedAllowed": true,
+    "strictAllowed": false,
+    "sampleAllowed": true,
+    "reason": "Host comparison is case-insensitive."
+  },
+  {
+    "name": "trailing dot normalized",
+    "url": "https://hppsc.hp.gov.in./x",
+    "expectedAllowed": true,
+    "strictAllowed": true,
+    "sampleAllowed": true,
+    "reason": "A DNS trailing dot is normalized before exact-host comparison."
+  },
+  {
+    "name": "nonstandard port blocked",
+    "url": "https://ssc.gov.in:8443/x",
+    "expectedAllowed": false,
+    "strictAllowed": false,
+    "sampleAllowed": false,
+    "reason": "Only the default HTTPS port is accepted."
+  },
+  {
+    "name": "explicit default port accepted",
+    "url": "https://ssc.gov.in:443/x",
+    "expectedAllowed": true,
+    "strictAllowed": false,
+    "sampleAllowed": true,
+    "reason": "Port 443 is the default HTTPS port."
+  },
+  {
+    "name": "javascript scheme blocked",
+    "url": "javascript:alert(1)",
+    "expectedAllowed": false,
+    "strictAllowed": false,
+    "sampleAllowed": false,
+    "reason": "Non-HTTPS schemes are rejected."
+  },
+  {
+    "name": "data scheme blocked",
+    "url": "data:text/html,hello",
+    "expectedAllowed": false,
+    "strictAllowed": false,
+    "sampleAllowed": false,
+    "reason": "Non-HTTPS schemes are rejected."
+  },
+  {
+    "name": "listed exact production host",
+    "url": "https://hppsc.hp.gov.in/Home",
+    "expectedAllowed": true,
+    "strictAllowed": true,
+    "sampleAllowed": true,
+    "reason": "This production content host is in the proposed exact-host list."
+  }
+]

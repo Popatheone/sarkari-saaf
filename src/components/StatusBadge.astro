@@ -13,15 +13,6 @@ const label = t.statuses[status];
 ---
 
 <span class:list={['status-badge', `status-${status}`]}>
-  <svg
-    class="status-dot"
-    width="10"
-    height="10"
-    viewBox="0 0 10 10"
-    aria-hidden="true"
-  >
-    <rect x="1" y="1" width="8" height="8" fill="currentColor" />
-  </svg>
   <span>{label}</span>
 </span>
 
@@ -29,39 +20,38 @@ const label = t.statuses[status];
   .status-badge {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.2rem 0.6rem;
+    padding: 0.15rem 0.5rem;
     font-family: var(--font-heading);
-    font-size: var(--text-xs);
-    font-weight: 800;
-    line-height: 1.2;
-    border: var(--border-ink);
-    border-radius: var(--radius-sm);
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1.25;
+    border-radius: 3px;
     white-space: nowrap;
+    letter-spacing: 0.01em;
   }
 
   .status-open {
-    background-color: var(--color-status-open);
-    color: var(--color-on-status-open);
+    background-color: var(--status-open);
+    color: #ffffff;
   }
 
   .status-closing-soon {
-    background-color: var(--color-status-closing);
-    color: var(--color-on-status-closing);
+    background-color: var(--status-closing);
+    color: #ffffff;
   }
 
   .status-upcoming {
-    background-color: var(--color-status-upcoming);
-    color: var(--color-on-status-upcoming);
+    background-color: var(--status-upcoming);
+    color: #ffffff;
   }
 
   .status-closed {
-    background-color: var(--color-status-closed);
-    color: var(--color-on-status-closed);
+    background-color: var(--status-closed);
+    color: #ffffff;
   }
 
   .status-result-out {
-    background-color: var(--color-status-result);
-    color: var(--color-on-status-result);
+    background-color: var(--status-result);
+    color: #ffffff;
   }
 </style>

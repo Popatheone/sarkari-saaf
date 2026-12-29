@@ -47,7 +47,9 @@ const grouped = stageOrder
         <ul class="link-list">
           {group.items.map((link) => {
             const host = extractHostname(link.url);
-            const stale = isLinkStale(link.lastVerified, todayIst);
+            const stale =
+              link.verificationStatus !== 'unverified' &&
+              (link.lastVerified ? isLinkStale(link.lastVerified, todayIst) : false);
             return (
               <li class="link-card">
                 <div class="link-info">
@@ -66,9 +68,13 @@ const grouped = stageOrder
                   </a>
                   <div class="link-meta">
                     <code class="domain-chip">{host}</code>
-                    <span class="verified-date">
-                      Verified: <time datetime={link.lastVerified}>{formatIndianDate(link.lastVerified)}</time>
-                    </span>
+                    {link.verificationStatus === 'unverified' ? (
+                      <span class="verified-date">{jp.linkCouldNotBeChecked}</span>
+                    ) : link.lastVerified ? (
+                      <span class="verified-date">
+                        Verified: <time datetime={link.lastVerified}>{formatIndianDate(link.lastVerified)}</time>
+                      </span>
+                    ) : null}
                     {stale && <span class="stale-pill">{jp.staleWarning}</span>}
                   </div>
                   {link.note && <p class="link-note">{link.note}</p>}

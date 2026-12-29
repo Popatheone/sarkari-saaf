@@ -1,1 +1,3 @@
-"""Local notification parsing tools for Sarkari Saaf."""
+"""Lean AI-assisted recruitment notification extraction pipeline."""
+
+__version__ = "0.1.0"

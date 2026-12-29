@@ -6,7 +6,7 @@ import CycleBadge from './CycleBadge.astro';
 import StatusBadge from './StatusBadge.astro';
 
 interface Props {
-  currentCycle: string;
+  currentCycle?: string;
   relatedJobs: JobEntry[];
   todayIst: string;
   locale?: Locale;
@@ -28,7 +28,12 @@ const jp = t.jobPage;
       <line x1="3" y1="10" x2="21" y2="10" />
     </svg>
     <p>
-      {jp.yearBannerPrefix} <strong>{currentCycle}</strong> {t.labels.cycle.toLowerCase()}. {jp.yearBannerSuffix}
+      {currentCycle ? (
+        <>
+          {jp.yearBannerPrefix} <strong>{currentCycle}</strong> {t.labels.cycle.toLowerCase()}.{' '}
+        </>
+      ) : null}
+      {jp.yearBannerSuffix}
     </p>
   </div>
   <ul class="related-cycle-list">
@@ -37,8 +42,8 @@ const jp = t.jobPage;
       return (
         <li>
           <a href={localePath(`/jobs/${rel.id}`, locale)} class="related-cycle-link">
-            <CycleBadge cycle={rel.data.cycle} locale={locale} />
-            <span class="related-title">{rel.data.shortTitle}</span>
+            {rel.data.cycle && <CycleBadge cycle={rel.data.cycle} locale={locale} />}
+            <span class="related-title">{rel.data.shortTitle ?? rel.data.title}</span>
             <StatusBadge status={relStatus} locale={locale} />
           </a>
         </li>

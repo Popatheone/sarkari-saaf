@@ -16,6 +16,7 @@ import Checklist from '../components/Checklist.astro';
 import { getTranslations, localePath, type Locale } from '../i18n';
 import { formatIndianDate, getTodayIST } from '../lib/dates';
 import { getRelatedCycleJobs, type JobEntry } from '../lib/jobs';
+import { isReviewStale, getFreshnessThreshold } from '../lib/freshness';
 import { buildJobPostingJsonLd } from '../lib/seo';
 import { computeJobStatus, extractHostname, getDeadlineSummary, getQuickActionLinks } from '../lib/status';
 
@@ -35,6 +36,8 @@ const computedStatus = computeJobStatus(data, todayIst);
 const deadline = getDeadlineSummary(data, todayIst);
 const quickActions = getQuickActionLinks(data, todayIst);
 const relatedJobs = getRelatedCycleJobs(job.id, data.relatedCycles, allJobs);
+const staleThreshold = getFreshnessThreshold(import.meta.env.PUBLIC_JOB_STALE_AFTER_DAYS);
+const reviewIsStale = isReviewStale(data.lastReviewed, todayIst, staleThreshold);
 
 const localizedPath = localePath(`/jobs/${job.id}`, locale);
 const pageUrl = Astro.site
@@ -42,12 +45,40 @@ const pageUrl = Astro.site
   : localizedPath;
 
 const summaryText = locale === 'hi' ? (data.summary_hi ?? data.summary) : data.summary;
+const displayShortTitle = data.shortTitle ?? data.title;
 const mistakesList =
   locale === 'hi' ? (data.commonMistakes_hi ?? data.commonMistakes) : data.commonMistakes;
 
 const jsonLd = buildJobPostingJsonLd(data, pageUrl);
 
-const hasEligibility = Boolean(data.eligibility);
+const hasKeyFacts = Boolean(
+  data.vacancies != null ||
+    (data.qualification && data.qualification.length > 0) ||
+    data.department ||
+    data.state ||
+    (data.fees && data.fees.some((f) => f.amount != null)) ||
+    (data.vacancyBreakdown && data.vacancyBreakdown.length > 0) ||
+    (data.eligibility &&
+      (data.eligibility.ageMin != null ||
+        data.eligibility.ageMax != null ||
+        data.eligibility.dobMin ||
+        data.eligibility.dobMax ||
+        (data.eligibility.postOverrides && data.eligibility.postOverrides.length > 0))),
+);
+const hasEligibility = Boolean(
+  data.eligibility &&
+    (data.eligibility.ageMin != null ||
+      data.eligibility.ageMax != null ||
+      data.eligibility.ageAsOn ||
+      data.eligibility.dobMin ||
+      data.eligibility.dobMax ||
+      data.eligibility.education ||
+      data.eligibility.nationality ||
+      (data.eligibility.ageRelaxation && data.eligibility.ageRelaxation.length > 0) ||
+      (data.eligibility.postOverrides && data.eligibility.postOverrides.length > 0) ||
+      (data.eligibility.physicalStandards && data.eligibility.physicalStandards.length > 0) ||
+      (data.eligibility.otherRequirements && data.eligibility.otherRequirements.length > 0)),
+);
 const hasChecker = Boolean(
   data.eligibility &&
     (data.eligibility.dobMin ||
@@ -65,7 +96,15 @@ const hasFees = Boolean(
   (data.fees && data.fees.length > 0) || (data.paymentModes && data.paymentModes.length > 0),
 );
 const hasSelection = Boolean(data.selectionProcess && data.selectionProcess.length > 0);
-const hasPattern = Boolean(data.examPattern);
+const hasPattern = Boolean(
+  data.examPattern &&
+    (data.examPattern.mode ||
+      data.examPattern.duration ||
+      data.examPattern.totalQuestions != null ||
+      data.examPattern.totalMarks != null ||
+      data.examPattern.negativeMarking ||
+      (data.examPattern.sections && data.examPattern.sections.length > 0)),
+);
 const hasSyllabus = Boolean((data.syllabus && data.syllabus.length > 0) || data.syllabusPdf);
 const hasChecklist = Boolean(
   (data.documentsChecklist && data.documentsChecklist.length > 0) ||
@@ -76,6 +115,7 @@ const hasFaqs = Boolean(data.faqs && data.faqs.length > 0);
 const hasHelpline = Boolean(
   data.helpline && (data.helpline.phone || data.helpline.email || data.helpline.hours),
 );
+const hasSources = Boolean(data.sources && data.sources.length > 0);
 const sortedUpdates = [...(data.updates ?? [])].sort((a, b) => b.date.localeCompare(a.date));
 const hasUpdates = sortedUpdates.length > 0;
 
@@ -86,7 +126,7 @@ interface TocItem {
 
 const tocItems: TocItem[] = [
   ...(quickActions.length > 0 ? [{ id: 'quick-actions', label: jp.quickActionsTitle }] : []),
-  { id: 'key-facts', label: jp.keyFactsTitle },
+  ...(hasKeyFacts ? [{ id: 'key-facts', label: jp.keyFactsTitle }] : []),
   { id: 'important-dates', label: jp.datesTitle },
   { id: 'official-links', label: jp.officialLinksTitle },
   ...(hasEligibility ? [{ id: 'eligibility', label: jp.eligibilityTitle }] : []),
@@ -100,7 +140,7 @@ const tocItems: TocItem[] = [
   ...(hasFaqs ? [{ id: 'faqs', label: jp.faqsTitle }] : []),
   ...(hasHelpline ? [{ id: 'helpline', label: jp.helplineTitle }] : []),
   ...(hasUpdates ? [{ id: 'updates', label: jp.updatesTitle }] : []),
-  { id: 'sources', label: jp.sourcesTitle },
+  ...(hasSources ? [{ id: 'sources', label: jp.sourcesTitle }] : []),
 ];
 
 const reportSubject = encodeURIComponent(`Broken or wrong link report: ${job.id}`);
@@ -116,32 +156,37 @@ const reportHref = `mailto:?subject=${reportSubject}&body=${reportBody}`;
   <article class="container job-page" data-pagefind-body>
     <header class="job-header card">
       <div class="job-badges">
-        <CycleBadge cycle={data.cycle} size="lg" locale={locale} />
+        {data.cycle && <CycleBadge cycle={data.cycle} size="lg" locale={locale} />}
         <StatusBadge status={computedStatus} locale={locale} />
-        {data.sample && <span class="chip">SAMPLE</span>}
       </div>
 
       <h1 data-pagefind-meta="title">{data.title}</h1>
 
       <div class="job-meta-row">
         <span><strong>{t.labels.organization}:</strong> {data.organization}</span>
-        <span>
-          <strong>{t.labels.lastReviewed}:</strong>{' '}
-          <time datetime={data.lastReviewed}>{formatIndianDate(data.lastReviewed)}</time>
-        </span>
+        {data.lastReviewed && (
+          <span>
+            <strong>{t.labels.lastReviewed}:</strong>{' '}
+            <time datetime={data.lastReviewed}>{formatIndianDate(data.lastReviewed)}</time>
+          </span>
+        )}
       </div>
 
-      <p class="job-summary">{summaryText}</p>
+      {summaryText && <p class="job-summary">{summaryText}</p>}
 
       <div data-pagefind-ignore>
         <ShareBar
-          title={`${data.shortTitle} (${data.cycle})`}
+          title={`${displayShortTitle}${data.cycle ? ` (${data.cycle})` : ''}`}
           lastDate={deadline.applicationEnd}
           pageUrl={pageUrl}
           locale={locale}
         />
       </div>
     </header>
+
+    {reviewIsStale && (
+      <p class="freshness-notice" role="status">{jp.outOfDateNotice}</p>
+    )}
 
     {relatedJobs.length > 0 && (
       <div class="banner-wrap" data-pagefind-ignore>
@@ -184,12 +229,12 @@ const reportHref = `mailto:?subject=${reportSubject}&body=${reportBody}`;
         <KeyFacts job={data} locale={locale} />
         <Timeline jobId={job.id} dates={data.importantDates} todayIst={todayIst} locale={locale} />
         <LinkGroup links={data.links} todayIst={todayIst} locale={locale} />
-        {data.eligibility && <EligibilitySection eligibility={data.eligibility} locale={locale} />}
-        {data.eligibility && (
+        {hasEligibility && data.eligibility && <EligibilitySection eligibility={data.eligibility} locale={locale} />}
+        {hasChecker && data.eligibility && (
           <div data-pagefind-ignore>
             <EligibilityChecker
               eligibility={data.eligibility}
-              qualifications={data.qualification}
+              qualifications={data.qualification ?? []}
               locale={locale}
             />
           </div>
@@ -367,31 +412,33 @@ const reportHref = `mailto:?subject=${reportSubject}&body=${reportBody}`;
           </section>
         )}
 
-        <section id="sources" class="job-section card-muted" aria-labelledby="heading-sources">
-          <h2 id="heading-sources">{jp.sourcesTitle}</h2>
-          <ul class="sources-list">
-            {data.sources.map((src) => (
-              <li>
-                <a href={src} target="_blank" rel="noopener noreferrer">
-                  {src}
-                </a>
-                <code class="source-host">{extractHostname(src)}</code>
-              </li>
-            ))}
-          </ul>
+        {hasSources && data.sources && (
+          <section id="sources" class="job-section card-muted" aria-labelledby="heading-sources">
+            <h2 id="heading-sources">{jp.sourcesTitle}</h2>
+            <ul class="sources-list">
+              {data.sources.map((src) => (
+                <li>
+                  <a href={src} target="_blank" rel="noopener noreferrer">
+                    {src}
+                  </a>
+                  <code class="source-host">{extractHostname(src)}</code>
+                </li>
+              ))}
+            </ul>
 
-          <p class="sources-disclaimer">{t.disclaimerText}</p>
+            <p class="sources-disclaimer">{t.disclaimerText}</p>
 
-          <div class="report-link-wrap" data-pagefind-ignore>
-            <a href={reportHref} class="btn">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
-                <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
-                <line x1="4" y1="22" x2="4" y2="15" />
-              </svg>
-              <span>{jp.reportBrokenLink}</span>
-            </a>
-          </div>
-        </section>
+            <div class="report-link-wrap" data-pagefind-ignore>
+              <a href={reportHref} class="btn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                  <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+                  <line x1="4" y1="22" x2="4" y2="15" />
+                </svg>
+                <span>{jp.reportBrokenLink}</span>
+              </a>
+            </div>
+          </section>
+        )}
       </div>
     </div>
   </article>

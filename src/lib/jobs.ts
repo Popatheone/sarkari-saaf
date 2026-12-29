@@ -47,25 +47,17 @@ export function slugifyValue(value: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-export function isSampleModeEnabled(): boolean {
-  return import.meta.env.DEV || import.meta.env.PUBLIC_INCLUDE_SAMPLES === 'true';
-}
-
 /**
- * Loads job entries for the current environment, enforcing the official-domain
- * allowlist at build/render time so disallowed URLs fail loudly even if
- * `astro build` is invoked directly.
+ * Loads job entries, enforcing the official-domain allowlist at build/render
+ * time so disallowed or placeholder URLs fail loudly even if `astro build` is
+ * invoked directly.
  */
 export async function getActiveJobs(): Promise<JobEntry[]> {
-  const includeSamples = isSampleModeEnabled();
   const entries = await getCollection('jobs');
 
-  const visible = entries.filter((entry) => includeSamples || !entry.data.sample);
-
-  for (const entry of visible) {
-    const allowSampleDomains = entry.data.sample && includeSamples;
+  for (const entry of entries) {
     for (const { field, url } of extractJobUrls(entry.data)) {
-      const check = isAllowedUrl(url, { allowSampleDomains });
+      const check = isAllowedUrl(url);
       if (!check.allowed) {
         throw new Error(
           `[allowedDomains] File "${entry.id}.yaml" has disallowed URL in ${field}: "${url}" (${check.reason})`,
@@ -74,7 +66,7 @@ export async function getActiveJobs(): Promise<JobEntry[]> {
     }
   }
 
-  return visible;
+  return entries;
 }
 
 /**
@@ -132,7 +124,7 @@ export function enrichJobs(
       if (aEnd && !bEnd) return -1;
       if (!aEnd && bEnd) return 1;
 
-      return b.entry.data.lastReviewed.localeCompare(a.entry.data.lastReviewed);
+      return (b.entry.data.lastReviewed ?? '').localeCompare(a.entry.data.lastReviewed ?? '');
     });
 }
 
@@ -143,14 +135,16 @@ export function getClosingSoonJobs(enriched: EnrichedJob[]): EnrichedJob[] {
       const aDays = a.deadline.daysUntilDeadline ?? 999;
       const bDays = b.deadline.daysUntilDeadline ?? 999;
       if (aDays !== bDays) return aDays - bDays;
-      return a.entry.data.shortTitle.localeCompare(b.entry.data.shortTitle);
+      return (a.entry.data.shortTitle ?? a.entry.data.title).localeCompare(
+        b.entry.data.shortTitle ?? b.entry.data.title,
+      );
     });
 }
 
 export function matchesDepartmentSlug(job: JobPosting, slug: string): boolean {
-  if (slugifyValue(job.department) === slug) return true;
-  if (job.category.some((cat) => slugifyValue(cat) === slug)) return true;
-  if (slug === 'state' && job.state.trim().toLowerCase() !== 'all india') return true;
+  if (job.department && slugifyValue(job.department) === slug) return true;
+  if ((job.category ?? []).some((cat) => slugifyValue(cat) === slug)) return true;
+  if (slug === 'state' && job.state && job.state.trim().toLowerCase() !== 'all india') return true;
   return false;
 }
 
@@ -164,6 +158,7 @@ export function getDepartmentCatalog(jobs: JobEntry[]): DepartmentSummary[] {
     seen.set(dept.slug, dept.label);
   }
   for (const job of jobs) {
+    if (!job.data.department) continue;
     const slug = slugifyValue(job.data.department);
     if (slug && !seen.has(slug)) {
       seen.set(slug, job.data.department);
@@ -183,10 +178,12 @@ export function getFilterChoices(jobs: JobEntry[]) {
   const states = new Set<string>();
 
   for (const job of jobs) {
-    for (const q of job.data.qualification) {
+    for (const q of job.data.qualification ?? []) {
       qualifications.add(q);
     }
-    states.add(job.data.state);
+    if (job.data.state) {
+      states.add(job.data.state);
+    }
   }
 
   const orderedQuals = ['8th', '10th', '12th', 'ITI', 'Diploma', 'Graduate', 'Postgraduate'];

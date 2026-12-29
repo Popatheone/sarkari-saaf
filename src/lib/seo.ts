@@ -24,7 +24,7 @@ export function buildJobPostingJsonLd(
     '@type': 'PostalAddress',
     addressCountry: 'IN',
   };
-  if (job.state.trim().toLowerCase() !== 'all india') {
+  if (job.state && job.state.trim().toLowerCase() !== 'all india') {
     address.addressRegion = job.state;
   }
 
@@ -32,7 +32,6 @@ export function buildJobPostingJsonLd(
     '@context': 'https://schema.org',
     '@type': 'JobPosting',
     title: job.title,
-    description: job.summary,
     url: pageUrl,
     hiringOrganization: {
       '@type': 'Organization',
@@ -43,6 +42,10 @@ export function buildJobPostingJsonLd(
       address,
     },
   };
+
+  if (job.summary) {
+    jsonLd.description = job.summary;
+  }
 
   if (datePosted) {
     jsonLd.datePosted = datePosted;

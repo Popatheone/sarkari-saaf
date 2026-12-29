@@ -5,6 +5,7 @@ export type LinkCheckStatus =
   | 'redirected'
   | 'not-found'
   | 'blocked/manual-verify'
+  | 'unverified'
   | 'server-error'
   | 'unreachable/timeout';
 
@@ -32,7 +33,6 @@ export interface LinkCheckJobGroup {
 export interface LinkCheckReport {
   generatedAtUtc: string;
   generatedDateIst: string;
-  includeSamples: boolean;
   totals: Record<LinkCheckStatus, number> & {
     totalUrls: number;
     fatalCount: number;
@@ -97,19 +97,23 @@ export function isTlsChainError(err: unknown): boolean {
   );
 }
 
+export function isLegacyRenegotiationError(err: unknown): boolean {
+  return extractErrorMessage(err).toLowerCase().includes('unsafe legacy renegotiation');
+}
+
 export function classifyHttpResponse(params: {
   originalUrl: string;
   finalUrl: string;
   redirected: boolean;
   httpStatus: number;
-  allowSampleDomains: boolean;
+  strictHosts?: boolean;
 }): {
   status: LinkCheckStatus;
   finalUrl?: string;
   redirectOutsideAllowlist?: boolean;
   detail?: string;
 } {
-  const { originalUrl, finalUrl, redirected, httpStatus, allowSampleDomains } = params;
+  const { originalUrl, finalUrl, redirected, httpStatus, strictHosts } = params;
 
   if (httpStatus === 404 || httpStatus === 410) {
     return {
@@ -136,7 +140,7 @@ export function classifyHttpResponse(params: {
   }
 
   if (redirected && finalUrl && finalUrl !== originalUrl) {
-    const domainCheck = isAllowedUrl(finalUrl, { allowSampleDomains });
+    const domainCheck = isAllowedUrl(finalUrl, { strictHosts });
     return {
       status: 'redirected',
       finalUrl,
@@ -163,9 +167,8 @@ export function buildLinkCheckReport(params: {
   results: LinkCheckResult[];
   generatedAtUtc: string;
   generatedDateIst: string;
-  includeSamples: boolean;
 }): LinkCheckReport {
-  const { results, generatedAtUtc, generatedDateIst, includeSamples } = params;
+  const { results, generatedAtUtc, generatedDateIst } = params;
 
   const totals: LinkCheckReport['totals'] = {
     totalUrls: results.length,
@@ -173,6 +176,7 @@ export function buildLinkCheckReport(params: {
     redirected: 0,
     'not-found': 0,
     'blocked/manual-verify': 0,
+    unverified: 0,
     'server-error': 0,
     'unreachable/timeout': 0,
     fatalCount: 0,
@@ -200,7 +204,6 @@ export function buildLinkCheckReport(params: {
   return {
     generatedAtUtc,
     generatedDateIst,
-    includeSamples,
     totals,
     hasFatalErrors: totals.fatalCount > 0,
     jobs,
@@ -214,7 +217,6 @@ export function formatMarkdownReport(report: LinkCheckReport): string {
     '',
     `- **Generated (IST date):** ${report.generatedDateIst}`,
     `- **Generated (UTC):** ${report.generatedAtUtc}`,
-    `- **Sample mode:** ${report.includeSamples ? 'ON (`sample: true` included)' : 'OFF (production entries only)'}`,
     `- **Total URLs checked:** ${totals.totalUrls}`,
     `- **Fatal errors (\`not-found\` or off-allowlist redirect):** ${totals.fatalCount}`,
     '',
@@ -225,6 +227,7 @@ export function formatMarkdownReport(report: LinkCheckReport): string {
     `| \`ok\` | ${totals.ok} | No |`,
     `| \`redirected\` | ${totals.redirected} | Only if outside allowlist |`,
     `| \`blocked/manual-verify\` | ${totals['blocked/manual-verify']} | No (HTTP 403 / TLS chain) |`,
+    `| \`unverified\` | ${totals.unverified} | No (could not be checked) |`,
     `| \`server-error\` | ${totals['server-error']} | No |`,
     `| \`unreachable/timeout\` | ${totals['unreachable/timeout']} | No |`,
     `| \`not-found\` | ${totals['not-found']} | **Yes** |`,
@@ -237,6 +240,8 @@ export function formatMarkdownReport(report: LinkCheckReport): string {
     (r) =>
       !isFatalLinkResult(r) &&
       (r.status === 'blocked/manual-verify' ||
+        r.status === 'unverified' ||
+        r.status === 'redirected' ||
         r.status === 'server-error' ||
         r.status === 'unreachable/timeout'),
   );

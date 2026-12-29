@@ -1,5 +1,21 @@
 {
-  "suffixes": [".gov.in", ".nic.in"],
-  "explicit": ["joinindianarmy.nic.in", "ssc.gov.in", "upsc.gov.in", "rrbcdg.gov.in", "ibps.in"],
-  "sampleOnly": ["example.gov.in"]
+  "suffixes": [".gov.in", ".nic.in", ".hp.gov.in"],
+  "explicit": [
+    "joinindianarmy.nic.in",
+    "ssc.gov.in",
+    "upsc.gov.in",
+    "rrbcdg.gov.in",
+    "ibps.in",
+    "hpbose.org",
+    "hpseb.in",
+    "hpscb.bank.in",
+    "aiimsbilaspur.edu.in",
+    "hpushimla.in",
+    "yspuniversity.ac.in",
+    "uhf.ac.in"
+  ],
+  "sampleOnly": ["example.gov.in"],
+  "hosts": ["hppsc.hp.gov.in", "hpscb.bank.in"],
+  "strictHosts": false,
+  "externalServices": ["wa.me"]
 }

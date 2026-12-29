@@ -19,7 +19,7 @@ const enriched = enrichJobs(jobs, todayIst);
 const closingSoon = getClosingSoonJobs(enriched);
 ---
 
-<BaseLayout title={b.closingSoonTitle} description={b.closingSoonSub} locale={locale}>
+<BaseLayout title={b.closingSoonTitle} description={b.closingSoonSub} locale={locale} pagefindIgnore={true}>
   <div class="container closing-page">
     <header class="card closing-header">
       <div class="closing-header-top">
